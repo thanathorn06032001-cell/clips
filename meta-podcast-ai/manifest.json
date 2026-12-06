@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "META PODCAST AI",
+  "version": "1.0.0",
+  "description": "ทำคลิปพอดแคสต์พูดภาษาไทยด้วย Meta AI: คนพูด 1-2 คน → ภาพฉากสตูดิโอ → 5 หัวข้อหรือบทของคุณ → วิดีโอทีละฉาก → ตัดเงียบ แพนกล้องหาคนพูด ใส่ซับ รวมคลิป",
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": { "default_title": "META PODCAST AI", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" } },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["sidePanel", "storage", "unlimitedStorage", "downloads", "tabs", "scripting"],
+  "host_permissions": ["https://www.meta.ai/*", "https://meta.ai/*", "https://*.fbcdn.net/*", "https://*.facebook.com/*"],
+  "content_scripts": [
+    { "matches": ["https://www.meta.ai/*", "https://meta.ai/*"], "js": ["content/meta.js"], "run_at": "document_idle" }
+  ]
+}

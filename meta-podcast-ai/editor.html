@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ตัดต่อพอดแคสต์ — META PODCAST AI</title>
+<link rel="stylesheet" href="sidepanel.css">
+<style>
+  body{font-size:14px}
+  .wrap{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:12px;padding:12px;align-items:start}
+  .stage{position:sticky;top:62px;display:flex;flex-direction:column;gap:10px}
+  #view{width:100%;aspect-ratio:9/16;background:#000;border-radius:12px;border:1px solid var(--line);display:block}
+  .tbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .tbar .time{font-variant-numeric:tabular-nums;color:var(--mute);margin-left:auto}
+  .scn{border:1px solid var(--line);border-radius:10px;padding:10px;background:#12151c;margin-top:8px}
+  .scn.off{opacity:.45}
+  .scn .h{display:flex;align-items:center;gap:8px}
+  .scn .h b{flex:1}
+  .wave{width:100%;height:76px;display:block;margin-top:8px;border-radius:8px;background:#0b0d11;cursor:crosshair}
+  .scn textarea{margin-top:6px;font-size:13px}
+  .legend{display:flex;gap:12px;font-size:12px;color:var(--mute);margin-top:4px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .set{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:6px}
+  .set label span{color:var(--text)}
+  input[type=range]{padding:0}
+  .result{display:flex;gap:10px;align-items:flex-start;margin-top:8px}
+  .result video{width:160px;border-radius:10px;border:1px solid var(--line)}
+  .empty{padding:30px;text-align:center;color:var(--mute)}
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="icons/icon48.png" class="logo" alt="">
+  <div class="brand"><b>ตัดต่อพอดแคสต์</b><small id="projTitle">META PODCAST AI</small></div>
+  <button id="reload" class="ghost sm">↻ โหลดวิดีโอใหม่</button>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <canvas id="view" width="1080" height="1920"></canvas>
+    <div class="tbar">
+      <button id="playAll" class="primary">▶ ดูตัวอย่าง</button>
+      <button id="stopPlay" class="ghost" hidden>■ หยุด</button>
+      <span class="time" id="time">0:00.0 / 0:00.0</span>
+    </div>
+    <div class="card">
+      <div class="tbar">
+        <button id="export" class="primary wide">⬇ รวมคลิปเป็นไฟล์เดียว</button>
+        <button id="srt" class="ghost sm" title="ไฟล์ซับไตเติล">⬇ ซับ .srt</button>
+      </div>
+      <div class="progress" id="progress" hidden><div class="bar"><i></i></div><span></span></div>
+      <div class="hint">ระหว่างรวมคลิป ให้เปิดแท็บนี้ค้างไว้ (ระบบเล่นแล้วอัดใหม่ตามเวลาจริง) ได้ไฟล์ MP4 ถ้าเบราว์เซอร์รองรับ ไม่งั้นเป็น WebM</div>
+      <div class="result" id="result" hidden></div>
+    </div>
+  </div>
+
+  <div>
+    <section class="card">
+      <h2>✂️ ตัดอัตโนมัติ</h2>
+      <div class="set">
+        <label class="check"><input type="checkbox" id="cutSilence"> ตัดช่วงเงียบออก</label>
+        <label class="check"><input type="checkbox" id="tailCut"> ตัดช่วงพูดเกินบท/พูดเพี้ยนท้ายคลิป</label>
+        <label>ความไวตัดเงียบ <span id="thrV"></span><input type="range" id="thr" min="-62" max="-18" step="1"></label>
+        <label>เงียบนานกว่านี้ถึงตัด <span id="minSilV"></span><input type="range" id="minSil" min="0.15" max="1.2" step="0.05"></label>
+        <label>เผื่อหัว/ท้ายเสียง <span id="padV"></span><input type="range" id="pad" min="0" max="0.4" step="0.02"></label>
+        <label>เผื่อความยาวบท <span id="slackV"></span><input type="range" id="slack" min="1" max="2" step="0.05"></label>
+      </div>
+      <div class="hint">ช่วงพูดผิดหรือคำเพี้ยน: ลากเมาส์บนคลื่นเสียงของฉากนั้นเพื่อตัดออก (สีแดง) คลิกที่สีแดงเพื่อยกเลิก · ความไว “อัตโนมัติ” = เลื่อนสุดซ้าย</div>
+    </section>
+
+    <section class="card" style="margin-top:10px">
+      <h2>🎥 กล้องและซับ</h2>
+      <div class="set">
+        <label>การเปลี่ยนมุม<select id="camStyle"><option value="pan">แพนกล้องนุ่มๆ ไปหาคนพูด</option><option value="cut">ตัดสลับฉับ</option></select></label>
+        <label>ซูม <span id="zoomV"></span><input type="range" id="zoom" min="1" max="2.4" step="0.05"></label>
+        <label class="duo">หน้าคนซ้ายอยู่ที่ <span id="leftXV"></span><input type="range" id="leftX" min="0.1" max="0.5" step="0.01"></label>
+        <label class="duo">หน้าคนขวาอยู่ที่ <span id="rightXV"></span><input type="range" id="rightX" min="0.5" max="0.9" step="0.01"></label>
+        <label>ความสูงหน้า <span id="faceYV"></span><input type="range" id="faceY" min="0.2" max="0.6" step="0.01"></label>
+        <label class="check duo"><input type="checkbox" id="openWide"> เปิดด้วยภาพกว้างเห็น 2 คน</label>
+        <label class="check"><input type="checkbox" id="subs"> ใส่ซับไทย</label>
+        <label>ขนาดซับ <span id="subSizeV"></span><input type="range" id="subSize" min="40" max="96" step="2"></label>
+        <label>ตำแหน่งซับ <span id="subYV"></span><input type="range" id="subY" min="0.5" max="0.92" step="0.01"></label>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:10px">
+      <h2>🎬 ฉาก</h2>
+      <div class="legend"><span><i style="background:#2ecc71"></i>ใช้</span><span><i style="background:#3a4150"></i>ตัดเงียบ/เกินบท</span><span><i style="background:#ff4d5e"></i>ตัดเอง</span></div>
+      <div id="scenes"></div>
+    </section>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="lib/prompts.js"></script>
+<script src="lib/edit.js"></script>
+<script src="lib/store.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

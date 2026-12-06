@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>META PODCAST AI</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+<header class="top">
+  <img src="icons/icon48.png" class="logo" alt="">
+  <div class="brand"><b>META PODCAST AI</b><small>คลิปพอดแคสต์ภาษาไทยด้วย Meta AI</small></div>
+  <button id="openMeta" class="ghost sm" title="เปิด meta.ai">meta.ai <span id="metaDot" class="dot"></span></button>
+</header>
+
+<main>
+  <!-- 1. hosts -->
+  <section class="card">
+    <h2><span class="n">1</span>คนพูด</h2>
+    <div class="seg" id="modeSeg">
+      <button data-v="solo">🎙 คุยคนเดียว</button>
+      <button data-v="duo">👥 คุย 2 คน</button>
+    </div>
+    <div class="hint">แนบรูปตัวเองหรือรูปตัวละคร หรือให้ AI สร้างคนใหม่ (หน้าตาสวย/หล่อเสมอ)</div>
+    <div class="hosts" id="hosts"></div>
+  </section>
+
+  <!-- 2. studio still -->
+  <section class="card">
+    <h2><span class="n">2</span>ฉากสตูดิโอ (ภาพนิ่ง)</h2>
+    <div class="lbl">บรรยากาศ</div>
+    <div class="chips" id="studios"></div>
+    <div class="row">
+      <button id="makeFrame" class="primary wide">🖼 สร้างภาพฉากนิ่งใน Meta AI</button>
+    </div>
+    <div class="frame">
+      <img id="frameImg" hidden alt="">
+      <div style="flex:1">
+        <div class="hint" id="frameHint">ยังไม่มีภาพฉาก ระบบจะนำรูปคนพูดไปวางในสตูดิโอพอดแคสต์ให้ หรือจะใช้ภาพของคุณเองก็ได้</div>
+        <div class="row">
+          <button id="ownFrame" class="ghost sm">🗂 ใช้ภาพของฉัน</button>
+          <button id="clearFrame" class="ghost sm" hidden>× ลบภาพ</button>
+          <input type="file" id="ownFrameFile" accept="image/*" hidden>
+        </div>
+      </div>
+    </div>
+    <div class="thumbs" id="framePicks"></div>
+  </section>
+
+  <!-- 3. topic -->
+  <section class="card">
+    <h2><span class="n">3</span>เรื่องที่จะพูด</h2>
+    <div class="seg" id="srcSeg">
+      <button data-v="ai">💡 ให้ AI เสนอเรื่อง</button>
+      <button data-v="own">✍️ พิมพ์บทเอง</button>
+    </div>
+    <div id="srcAI">
+      <div class="lbl" style="margin-top:10px">หมวดหมู่</div>
+      <div class="chips" id="cats"></div>
+      <input id="keyword" placeholder="คำที่อยากเน้น (ไม่ใส่ก็ได้) เช่น คนคุย, วัยทำงาน" style="margin-top:8px">
+      <div class="row">
+        <button id="askTopics" class="primary wide">💡 ให้ Meta AI เสนอ 5 เรื่อง</button>
+        <button id="bankTopics" class="ghost" title="หัวข้อสำเร็จรูป ไม่ใช้ AI">📚</button>
+      </div>
+      <div class="topics" id="topics"></div>
+      <input id="customTopic" placeholder="หรือพิมพ์หัวข้อเอง แล้วให้ AI เขียนบท" style="margin-top:8px">
+    </div>
+    <div id="srcOwn" hidden>
+      <textarea id="ownText" rows="7" style="margin-top:10px" placeholder="พิมพ์บทที่อยากพูด&#10;คุย 2 คน ให้ขึ้นต้นบรรทัดด้วย A: / B: หรือชื่อคนพูด เช่น&#10;A: ไปเจอข้อความหนึ่งมา...&#10;B: ชอบมากเลยครับ..."></textarea>
+      <div class="row">
+        <button id="splitOwn" class="primary wide">✂️ แบ่งเป็นฉากให้อัตโนมัติ</button>
+        <button id="arrangeOwn" class="ghost" title="ให้ Meta AI ช่วยจัดบทเป็นฉาก (ใช้คำเดิม)">🤖 ให้ AI จัด</button>
+      </div>
+      <div class="hint">ระบบจะตัดบทเป็นฉากละไม่เกินที่พูดทันใน 1 คลิป แล้วนำไปสร้างวิดีโอพูดภาษาไทยตามบทของคุณ</div>
+    </div>
+  </section>
+
+  <!-- 4. script -->
+  <section class="card">
+    <h2><span class="n">4</span>บทและจำนวนฉาก</h2>
+    <div class="grid">
+      <label>จำนวนฉาก (คลิปย่อย)
+        <div class="stepper"><button class="sm" data-step="-1">−</button><input id="scenesN" type="number" min="1" max="30"><button class="sm" data-step="1">+</button></div>
+      </label>
+      <label>ความยาวต่อฉาก
+        <select id="seconds"><option value="10">10 วินาที</option><option value="8">8 วินาที</option></select>
+      </label>
+      <label class="full">โทนการพูด <select id="tone"></select></label>
+    </div>
+    <div class="row" id="writeRow">
+      <button id="writeAI" class="primary wide">✍️ ให้ Meta AI เขียนบท</button>
+    </div>
+    <div id="scriptMeta" hidden>
+      <input id="title" placeholder="ชื่อคลิป" style="margin-top:10px">
+      <input id="caption" placeholder="แคปชั่น + #แฮชแท็ก" style="margin-top:6px">
+    </div>
+    <div class="clips" id="scenes"></div>
+    <div class="row" id="sceneTools" hidden>
+      <button id="addScene" class="ghost sm">＋ เพิ่มฉาก</button>
+      <button id="dlScript" class="ghost sm">⬇ บท (.txt)</button>
+      <span class="hint" id="sceneSum"></span>
+    </div>
+  </section>
+
+  <!-- 5. generate -->
+  <section class="card">
+    <h2><span class="n">5</span>สร้างวิดีโอแต่ละฉาก</h2>
+    <div class="hint">ระบบจะแนบภาพฉากนิ่งเข้า Meta AI แล้วสั่งให้คนพูดตามบททีละฉาก (คุย 2 คน: คนที่ถึงคิวพูดเท่านั้นที่ขยับปาก)</div>
+    <div class="row">
+      <button id="run" class="primary wide">▶ เริ่มสร้างวิดีโอ</button>
+      <button id="stop" class="danger" hidden>■ หยุด</button>
+    </div>
+    <div class="progress" id="progress" hidden><div class="bar"><i></i></div><span></span></div>
+  </section>
+
+  <!-- 6. edit -->
+  <section class="card">
+    <h2><span class="n">6</span>ตัดต่อรวมคลิป</h2>
+    <div class="hint">เปิดหน้าตัดต่อ: ตัดช่วงเงียบอัตโนมัติ ตัดช่วงพูดผิด/พูดเกินบท ใส่ซับไทย แพนกล้องไปหาคนที่กำลังพูด แล้วรวมเป็นไฟล์เดียว</div>
+    <div class="row"><button id="openEditor" class="primary wide">🎬 เปิดหน้าตัดต่อ</button></div>
+  </section>
+
+  <details class="card">
+    <summary>⚙️ ตั้งค่าขั้นสูง</summary>
+    <div class="grid">
+      <label>รอภาพสูงสุด (วินาที)<input id="tImg" type="number" min="30"></label>
+      <label>รอวิดีโอสูงสุด (วินาที)<input id="tVid" type="number" min="60"></label>
+      <label>ดาวน์โหลดอัตโนมัติ<select id="autoDl"><option value="1">เปิด</option><option value="0">ปิด</option></select></label>
+      <label>โฟลเดอร์ใน Downloads<input id="folder"></label>
+      <label class="full">ลิงก์เริ่มแชทใหม่ meta.ai<input id="newChatUrl"></label>
+      <label class="full">Selector meta.ai (JSON, เว้นว่าง = ค่าเริ่มต้น)<textarea id="selJson" rows="3" placeholder='{"input":["div[contenteditable=true]"]}'></textarea></label>
+    </div>
+    <div class="row"><button id="reset" class="danger sm">ล้างข้อมูลทั้งหมด</button></div>
+    <details class="sub"><summary>บันทึกการทำงาน</summary><pre id="log"></pre></details>
+  </details>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script src="lib/prompts.js"></script>
+<script src="lib/store.js"></script>
+<script src="sidepanel.js"></script>
+</body>
+</html>
