@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Mock Meta AI</title>
+<style>body{font-family:sans-serif}#thread img{width:144px;height:256px;margin:2px}.prev img{width:40px;height:40px}.gen{position:relative;display:inline-block}.gen button{position:absolute;left:4px;bottom:4px;display:none}.gen:hover button{display:block}</style>
+</head><body><main>
+<div id="thread"></div>
+<div class="prev" id="prev"></div>
+<input type="file" accept="image/*" multiple id="f" style="display:none">
+<div contenteditable="true" role="textbox" id="box" style="border:1px solid #999;min-height:30px"></div>
+<button aria-label="Send" id="send" disabled>Send</button>
+</main>
+<script>
+// A tiny fake of the meta.ai chat used only by the extension's end-to-end test.
+const box = document.getElementById('box'), send = document.getElementById('send'), thread = document.getElementById('thread'), prev = document.getElementById('prev');
+let files = [];
+box.addEventListener('input', () => { send.disabled = !box.innerText.trim(); });
+document.getElementById('f').addEventListener('change', e => {
+  for (const f of e.target.files) { files.push(f); const i = document.createElement('img'); i.src = URL.createObjectURL(f); prev.appendChild(i); }
+});
+function busy(on) {
+  let s = document.getElementById('stop');
+  if (on && !s) { s = document.createElement('button'); s.id = 'stop'; s.setAttribute('aria-label', 'Stop'); s.textContent = 'stop'; document.body.appendChild(s); }
+  if (!on && s) s.remove();
+}
+function addVideo(where) {
+  const v = document.createElement('video'); v.src = '/mock/vid.mp4?' + Math.random(); v.controls = true; where.appendChild(v);
+}
+send.addEventListener('click', () => {
+  const text = box.innerText.trim();
+  window.__sent = (window.__sent || []).concat([{ text, files: files.length }]);
+  const u = document.createElement('div'); u.textContent = text; thread.appendChild(u);
+  box.innerText = ''; send.disabled = true; prev.innerHTML = ''; const nfiles = files.length; files = [];
+  busy(true);
+  setTimeout(() => {
+    const r = document.createElement('div'); thread.appendChild(r);
+    if (text.includes('PRODUCT_JSON')) {
+      r.innerText = 'PRODUCT_JSON\n' + JSON.stringify({ name: 'ขวดน้ำเก็บความเย็น', type: 'ของใช้', use: 'เก็บน้ำเย็นได้นาน', features: ['เก็บเย็น 24 ชม.', 'ไม่รั่วซึม', 'พกง่าย'], audience: 'คนทำงาน', scene: 'โต๊ะทำงาน', scene_en: 'a tidy office desk', product_en: 'a blue stainless steel bottle with black cap', price: '' }, null, 2);
+    } else if (text.includes('CLIPS_JSON')) {
+      const nums = [...text.matchAll(/คลิปที่ (\d+): หมวด [^(]+\([^)]*\) category=(\w+)/g)];
+      r.innerText = 'แน่นอน! นี่คือบท\nCLIPS_JSON\n' + JSON.stringify(nums.map(m => ({ no: +m[1], category: m[2], title: 'ชื่อ ' + m[1], hook: 'ฮุค ' + m[1], dialogue: 'บทพูดคลิป ' + m[1] + ' กดตะกร้าเลย', action_en: 'smiles', scene_en: 'a kitchen ' + m[1], caption: 'แคปชั่น ' + m[1] + ' 🛒', hashtags: ['#ขวดน้ำ', '#รีวิว'] })));
+    } else if (/^Imagine/.test(text)) {
+      for (let k = 0; k < 4; k++) {
+        const g = document.createElement('div'); g.className = 'gen';
+        const i = document.createElement('img'); i.src = '/mock/gen' + k + '.png?' + Math.random();
+        const b = document.createElement('button'); b.textContent = 'Animate';
+        b.onclick = () => { busy(true); setTimeout(() => { addVideo(thread); busy(false); }, 1500); };
+        g.appendChild(i); g.appendChild(b); r.appendChild(g);
+      }
+    } else if (/^Animate/.test(text)) {
+      if (!nfiles) r.innerText = 'no image given'; else addVideo(r);
+    } else r.innerText = 'ok';
+    busy(false);
+  }, /^(Imagine|Animate)/.test(text) ? 3000 : 1500);
+});
+</script></body></html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Mock TikTok Studio</title>
+<style>body{font-family:sans-serif}.list{display:inline-block;height:120px;overflow:auto;border:1px solid #ccc;vertical-align:top}.list span{display:block;padding:2px 8px;cursor:pointer}.cal span{display:inline-block;width:24px;cursor:pointer}#modal{border:2px solid #333;padding:8px}</style>
+</head><body>
+<div id="up"><input type="file" accept="video/*" id="vf"></div>
+<div id="form" style="display:none">
+  <div class="public-DraftEditor-content" contenteditable="true" id="cap"></div>
+  <div><span>Add link</span> <button id="addlink">Add</button></div>
+  <div id="prodshow"></div>
+  <div>When to post:
+    <label><input type="radio" name="w" checked> Now</label>
+    <label id="schedLbl"><input type="radio" name="w" id="sched"> Schedule</label>
+  </div>
+  <div id="sbox" style="display:none">
+    <input id="date" readonly> <input id="time" readonly>
+    <div id="picker"></div>
+  </div>
+  <button data-e2e="post_video_button" id="post" disabled>Post</button>
+</div>
+<div id="done"></div>
+<script>
+// Fake TikTok Studio upload page for the extension's end-to-end test.
+const pad = n => String(n).padStart(2, '0');
+const today = new Date();
+const fmtD = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+let viewMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+document.getElementById('vf').addEventListener('change', e => {
+  const f = e.target.files[0];
+  window.__file = { name: f.name, size: f.size, type: f.type };
+  document.getElementById('form').style.display = '';
+  document.getElementById('cap').innerText = f.name.replace(/\.\w+$/, '');
+  setTimeout(() => (document.getElementById('post').disabled = false), 2000);
+});
+document.getElementById('sched').addEventListener('change', () => {
+  document.getElementById('sbox').style.display = '';
+  const d = new Date(Date.now() + 20 * 60000);
+  document.getElementById('date').value = fmtD(d);
+  document.getElementById('time').value = `${pad(d.getHours())}:${pad(Math.ceil(d.getMinutes() / 5) * 5 % 60)}`;
+});
+const picker = document.getElementById('picker');
+document.getElementById('time').addEventListener('click', () => {
+  picker.innerHTML = '';
+  const H = document.createElement('div'); H.className = 'list';
+  const M = document.createElement('div'); M.className = 'list';
+  let [h, m] = document.getElementById('time').value.split(':');
+  for (let i = 0; i < 24; i++) { const s = document.createElement('span'); s.textContent = pad(i); s.onclick = () => { h = pad(i); document.getElementById('time').value = h + ':' + m; }; H.appendChild(s); }
+  for (let i = 0; i < 60; i += 5) { const s = document.createElement('span'); s.textContent = pad(i); s.onclick = () => { m = pad(i); document.getElementById('time').value = h + ':' + m; picker.innerHTML = ''; }; M.appendChild(s); }
+  picker.appendChild(H); picker.appendChild(M);
+});
+function drawCal() {
+  picker.innerHTML = '';
+  const head = document.createElement('div');
+  head.innerHTML = `<b>${viewMonth.getFullYear()}-${pad(viewMonth.getMonth() + 1)}</b> <button aria-label="next month" class="arrow-right">›</button>`;
+  head.querySelector('button').onclick = () => { viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1); drawCal(); };
+  const cal = document.createElement('div'); cal.className = 'cal';
+  const days = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate();
+  for (let i = 1; i <= days; i++) {
+    const s = document.createElement('span'); s.textContent = i;
+    s.onclick = () => { document.getElementById('date').value = fmtD(new Date(viewMonth.getFullYear(), viewMonth.getMonth(), i)); picker.innerHTML = ''; };
+    cal.appendChild(s);
+  }
+  picker.appendChild(head); picker.appendChild(cal);
+}
+document.getElementById('date').addEventListener('click', drawCal);
+document.getElementById('addlink').addEventListener('click', () => {
+  const m = document.createElement('div'); m.id = 'modal';
+  m.innerHTML = `<button id="pp">Products</button> <button id="n1">Next</button>`;
+  document.body.appendChild(m);
+  m.querySelector('#n1').onclick = () => {
+    m.innerHTML = `<input placeholder="Search products" id="q"><div id="res"></div><button id="n2">Next</button>`;
+    m.querySelector('#q').addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      m.querySelector('#res').innerHTML = `<label><input type="radio" name="p" value="P1"> ${e.target.value} - item 1</label>`;
+    });
+    m.querySelector('#n2').onclick = () => {
+      const sel = m.querySelector('input[name=p]:checked');
+      m.innerHTML = `<input value="ชื่อสินค้า"><button id="add">Add</button>`;
+      m.querySelector('#add').onclick = () => { window.__product = sel && sel.value; document.getElementById('prodshow').textContent = 'product: ' + window.__product; m.remove(); };
+    };
+  };
+});
+document.getElementById('post').addEventListener('click', () => {
+  const sched = document.getElementById('sched').checked;
+  window.__posted = { caption: document.getElementById('cap').innerText, file: window.__file, product: window.__product || null,
+    schedule: sched ? document.getElementById('date').value + ' ' + document.getElementById('time').value : null };
+  const all = JSON.parse(localStorage.getItem('posted') || '[]'); all.push(window.__posted); localStorage.setItem('posted', JSON.stringify(all));
+  document.getElementById('form').remove();
+  document.getElementById('done').textContent = 'Your video has been uploaded';
+});
+</script></body></html>

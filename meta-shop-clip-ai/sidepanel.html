@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>META SHOP CLIP AI</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+<header class="top">
+  <img src="icons/icon32.png" alt="" class="logo">
+  <div class="brand"><b>META SHOP CLIP AI</b><small>คลิปขายของปักตะกร้า</small></div>
+  <button id="openMeta" class="ghost sm" title="เปิด meta.ai">meta.ai <span id="metaDot" class="dot"></span></button>
+</header>
+
+<main>
+  <!-- STEP 1 -->
+  <section class="card" id="s1">
+    <h2><span class="n">1</span>รูปสินค้า</h2>
+    <div class="row linkrow">
+      <input id="p_link" placeholder="วางลิงก์สินค้า (TikTok Shop / Shopee / Lazada …)">
+      <button id="fetchLink" class="primary">🔗 ดึงรูป</button>
+    </div>
+    <div id="linkPick" class="linkpick" hidden>
+      <div class="hint">เลือกรูปที่จะใช้ (คลิกเพื่อเลือก/ไม่เลือก) แล้วกด "ใช้รูปที่เลือก"</div>
+      <div id="linkImgs" class="thumbs"></div>
+      <div class="row"><button id="linkUse" class="primary sm">ใช้รูปที่เลือก</button><button id="linkCancel" class="ghost sm">ปิด</button></div>
+    </div>
+    <div class="lbl" style="margin-top:8px">หรือใช้รูปที่แคปไว้</div>
+    <div id="drop" class="drop" tabindex="0">
+      <div class="dropmsg">ลากรูปมาวาง • คลิกเพื่อเลือก • หรือกด <kbd>Ctrl</kbd>+<kbd>V</kbd> วางภาพที่แคปไว้</div>
+      <input id="file" type="file" accept="image/*" multiple hidden>
+    </div>
+    <div class="row">
+      <button id="capture" class="ghost">📸 แคปหน้าจอแท็บปัจจุบัน</button>
+      <span class="hint">ใส่ได้สูงสุด 4 รูป รูปแรกใช้เป็นรูปหลัก</span>
+    </div>
+    <div id="thumbs" class="thumbs"></div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="card" id="s2">
+    <h2><span class="n">2</span>ข้อมูลสินค้า</h2>
+    <button id="analyze" class="primary wide">🔍 ให้ AI วิเคราะห์สินค้าในภาพ</button>
+    <div class="grid">
+      <label>ชื่อสินค้า<input id="p_name" placeholder="เช่น ขวดน้ำเก็บความเย็น 900ml"></label>
+      <label>ประเภท<input id="p_type"></label>
+      <label class="full">ใช้ทำอะไร<textarea id="p_use" rows="2"></textarea></label>
+      <label class="full">จุดเด่น (บรรทัดละข้อ)<textarea id="p_features" rows="3"></textarea></label>
+      <label class="full">กลุ่มลูกค้า<input id="p_audience"></label>
+      <label class="full">ฉากที่เหมาะ<input id="p_scene"></label>
+      <label>ราคาปกติ<input id="p_price" placeholder="เช่น 399 บาท"></label>
+      <label>ราคาโปร<input id="p_promoPrice" placeholder="เช่น 199 บาท"></label>
+      <label class="full">โปรโมชั่น<input id="p_promo" placeholder="เช่น ซื้อ 1 แถม 1 / ส่งฟรี / ลด 50% วันนี้วันเดียว"></label>
+    </div>
+    <details class="sub"><summary>ข้อมูลภาษาอังกฤษสำหรับสร้างภาพ</summary>
+      <label>รูปลักษณ์สินค้า (EN)<textarea id="p_product_en" rows="2"></textarea></label>
+      <label>ฉาก (EN)<input id="p_scene_en"></label>
+    </details>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="card" id="s3">
+    <h2><span class="n">3</span>รูปแบบคลิป</h2>
+    <div class="lbl">หมวดหมู่ (เลือกได้หลายอัน จะสลับกันไปทีละคลิป)</div>
+    <div id="cats" class="chips"></div>
+    <div class="grid">
+      <label>จำนวนคลิป
+        <div class="stepper"><button data-d="-1" class="ghost sm">−</button><input id="count" type="number" min="1" max="30" value="3"><button data-d="1" class="ghost sm">+</button></div>
+      </label>
+      <label>ความยาวต่อคลิป<select id="seconds"><option value="10">10 วินาที</option><option value="8">8 วินาที</option></select></label>
+      <label>ตัวละคร<select id="gender"><option value="female">ผู้หญิง</option><option value="male">ผู้ชาย</option><option value="random">สลับหญิง/ชาย</option></select></label>
+      <label>อายุ<select id="age"></select></label>
+      <label>ลุค<select id="look"></select></label>
+      <label>โทนการพูด<select id="tone"></select></label>
+    </div>
+    <label class="check"><input type="checkbox" id="sameChar" checked> ใช้หน้าตัวละครเดียวกันทุกคลิป (แนบรูปตัวละครคลิปแรกเป็นต้นแบบ)</label>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="card" id="s4">
+    <h2><span class="n">4</span>บทรีวิว</h2>
+    <div class="row">
+      <button id="writeAI" class="primary">✍️ ให้ Meta AI เขียนบท</button>
+      <button id="writeTpl" class="ghost">⚡ บทสำเร็จรูป</button>
+    </div>
+    <div id="clips" class="clips"></div>
+    <div class="row" id="clipTools" hidden>
+      <button id="dlScripts" class="ghost sm">⬇ ดาวน์โหลดบททั้งหมด (.txt)</button>
+      <button id="selAll" class="ghost sm">เลือก/ไม่เลือกทั้งหมด</button>
+    </div>
+  </section>
+
+  <!-- STEP 5 -->
+  <section class="card" id="s5">
+    <h2><span class="n">5</span>สร้างคลิปด้วย Meta AI</h2>
+    <p class="hint">ทำทีละคลิป: ภาพฉาก → ภาพตัวละครถือสินค้า → วิดีโอ ระหว่างทำงานอย่าปิดแผงนี้และแท็บ meta.ai</p>
+    <div class="row">
+      <button id="run" class="primary wide">▶ เริ่มสร้างคลิป</button>
+      <button id="stop" class="danger" hidden>⏹ หยุด</button>
+    </div>
+    <div id="progress" class="progress" hidden><div class="bar"><i></i></div><span></span></div>
+  </section>
+
+  <!-- STEP 6 -->
+  <section class="card" id="s6">
+    <h2><span class="n">6</span>โพสต์ลง TikTok อัตโนมัติ</h2>
+    <p class="hint">ล็อกอิน TikTok ไว้ในเบราว์เซอร์นี้ก่อน ส่วนขยายจะเปิดหน้า TikTok Studio อัปโหลดคลิป ใส่แคปชั่น ตั้งเวลา แล้วกดโพสต์ทีละคลิป</p>
+    <div class="grid">
+      <label class="full">เวลาโพสต์
+        <select id="tt_when"><option value="now">โพสต์ทันที</option><option value="schedule">ตั้งเวลา</option></select>
+      </label>
+      <label class="sched">คลิปแรกโพสต์เวลา<input id="tt_start" type="datetime-local"></label>
+      <label class="sched">ห่างกันคลิปละ (นาที)<input id="tt_gap" type="number" min="0" value="120"></label>
+      <label class="full">คำค้นสินค้าในโชว์เคส (ปักตะกร้า — ทดลอง)<input id="tt_product" placeholder="ว่างไว้ = ไม่ปักตะกร้าอัตโนมัติ"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="tt_auto" checked> กดโพสต์ให้อัตโนมัติ (ไม่ติ๊ก = กรอกให้ครบแล้วรอคุณกดเอง)</label>
+    <p class="hint">TikTok ตั้งเวลาได้ตั้งแต่ 15 นาทีถึง 10 วันข้างหน้า ถ้าส่วนไหนกรอกเองไม่สำเร็จ ระบบจะหยุดให้คุณทำต่อเองในแท็บ TikTok แล้วกด "ทำต่อ"</p>
+    <div id="ttPlan" class="ttplan"></div>
+    <div class="row">
+      <button id="ttRun" class="primary wide">🚀 โพสต์คลิปที่เลือกลง TikTok</button>
+      <button id="ttStop" class="danger" hidden>⏹ หยุด</button>
+    </div>
+  </section>
+
+  <details class="card" id="settings">
+    <summary>⚙️ ตั้งค่าขั้นสูง</summary>
+    <div class="grid">
+      <label>วิธีทำวิดีโอ<select id="videoMode">
+        <option value="auto">อัตโนมัติ (ปุ่ม Animate ก่อน ไม่ได้ค่อยอัปโหลด)</option>
+        <option value="button">กดปุ่ม Animate บนภาพ</option>
+        <option value="upload">อัปโหลดภาพตัวละคร + พรอมต์</option>
+      </select></label>
+      <label>แนบภาพฉากตอนสร้างตัวละคร<select id="attachScene"><option value="1">แนบ</option><option value="0">ไม่แนบ</option></select></label>
+      <label>รอภาพสูงสุด (วินาที)<input id="tImg" type="number" value="180"></label>
+      <label>รอวิดีโอสูงสุด (วินาที)<input id="tVid" type="number" value="480"></label>
+      <label>ดาวน์โหลดอัตโนมัติ<select id="autoDl"><option value="1">เปิด</option><option value="0">ปิด</option></select></label>
+      <label>โฟลเดอร์ดาวน์โหลด<input id="folder" value="MetaShopClip"></label>
+      <label class="full">ลิงก์แชทใหม่ meta.ai<input id="newChatUrl" value="https://www.meta.ai/"></label>
+      <label class="full">ลิงก์อัปโหลด TikTok<input id="ttUrl" value="https://www.tiktok.com/tiktokstudio/upload?from=webapp"></label>
+      <label class="full">ปรับ selector meta.ai (JSON — ใช้เมื่อหน้าเว็บเปลี่ยน)<textarea id="selJson" rows="3" placeholder='{"send":["button[aria-label=\"Send\"]"]}'></textarea></label>
+    </div>
+    <div class="row"><button id="reset" class="danger sm">ล้างข้อมูลทั้งหมด</button></div>
+  </details>
+
+  <details class="card" id="logBox"><summary>📜 บันทึกการทำงาน</summary><pre id="log"></pre></details>
+</main>
+
+<div id="cropModal" class="modal" hidden>
+  <div class="mbox">
+    <div class="mhead">ลากกรอบเลือกเฉพาะตัวสินค้า <button id="cropAll" class="ghost sm">ใช้ทั้งภาพ</button></div>
+    <div class="cropwrap"><canvas id="cropCanvas"></canvas></div>
+    <div class="row"><button id="cropOk" class="primary">ใช้ส่วนที่เลือก</button><button id="cropCancel" class="ghost">ยกเลิก</button></div>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="lib/prompts.js"></script>
+<script src="lib/store.js"></script>
+<script src="sidepanel.js"></script>
+</body>
+</html>
