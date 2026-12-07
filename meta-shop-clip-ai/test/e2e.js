@@ -73,7 +73,8 @@ function ok(c, m) { if (!c) throw new Error('FAIL: ' + m); console.log('  ✓', 
     await panel.waitForFunction(() => document.querySelectorAll('.clip').length === 2 && !document.querySelector('#writeAI').disabled, null, { timeout: 90000 });
     ok((await panel.inputValue('.clip[data-i="1"] .dlg')) === 'บทพูดคลิป 2 กดตะกร้าเลย', 'clip 2 dialogue from Meta reply');
 
-    console.log('4. generate scene → character → video');
+    console.log('4. generate scene → character → video (+ text overlay on the Meta video)');
+    await panel.selectOption('#mk_mode', 'meta');
     await panel.click('#run');
     await panel.waitForFunction(() => /เสร็จ 2\/2/.test(document.querySelector('#progress span').textContent), null, { timeout: 400000 });
     ok((await panel.$$('.clip .media video')).length === 2, 'two videos made');

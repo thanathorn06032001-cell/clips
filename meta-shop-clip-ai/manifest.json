@@ -1,23 +1,96 @@
 {
   "manifest_version": 3,
   "name": "META SHOP CLIP AI",
-  "version": "1.0.0",
-  "description": "ทำคลิปขายของปักตะกร้าด้วย Meta AI: วิเคราะห์สินค้า → ฉาก → ตัวละคร → วิดีโอ + บทรีวิว → โพสต์ TikTok อัตโนมัติ",
-  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
-  "action": { "default_title": "META SHOP CLIP AI", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" } },
-  "side_panel": { "default_path": "sidepanel.html" },
-  "background": { "service_worker": "background.js" },
-  "permissions": ["sidePanel", "storage", "unlimitedStorage", "downloads", "tabs", "scripting", "activeTab"],
+  "version": "2.0.0",
+  "description": "สินค้าขายดี TikTok Shop รายวัน → เลือกสินค้า → AI เขียนบท + ทำคลิปจากรูปสินค้าจริงหรือ Meta AI → โพสต์ TikTok ปักตะกร้าอัตโนมัติ",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "META SHOP CLIP AI",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "unlimitedStorage",
+    "downloads",
+    "tabs",
+    "scripting",
+    "activeTab",
+    "alarms"
+  ],
   "host_permissions": [
     "https://www.meta.ai/*",
     "https://meta.ai/*",
     "https://*.fbcdn.net/*",
     "https://*.facebook.com/*",
     "https://www.tiktok.com/*",
+    "https://*.tiktok.com/*",
+    "https://*.ibyteimg.com/*",
+    "https://*.tiktokcdn.com/*",
+    "https://translate.google.com/*",
+    "https://api.elevenlabs.io/*",
     "<all_urls>"
   ],
   "content_scripts": [
-    { "matches": ["https://www.meta.ai/*", "https://meta.ai/*"], "js": ["content/meta.js"], "run_at": "document_idle" },
-    { "matches": ["https://www.tiktok.com/*"], "js": ["content/tiktok.js"], "run_at": "document_idle", "all_frames": true }
+    {
+      "matches": [
+        "https://www.meta.ai/*",
+        "https://meta.ai/*"
+      ],
+      "js": [
+        "content/meta.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.tiktok.com/*"
+      ],
+      "js": [
+        "content/tiktok.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://*.tiktok.com/*",
+        "https://*.tiktokshop.com/*",
+        "https://*.tiktokglobalshop.com/*"
+      ],
+      "js": [
+        "lib/products.js",
+        "content/capture-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://*.tiktok.com/*",
+        "https://*.tiktokshop.com/*",
+        "https://*.tiktokglobalshop.com/*"
+      ],
+      "js": [
+        "content/capture.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
   ]
 }

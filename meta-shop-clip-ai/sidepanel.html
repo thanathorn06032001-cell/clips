@@ -9,11 +9,52 @@
 <body>
 <header class="top">
   <img src="icons/icon32.png" alt="" class="logo">
-  <div class="brand"><b>META SHOP CLIP AI</b><small>คลิปขายของปักตะกร้า</small></div>
+  <div class="brand"><b>META SHOP CLIP AI <span class="ver">v2</span></b><small>สินค้าขายดี → คลิปปักตะกร้า</small></div>
   <button id="openMeta" class="ghost sm" title="เปิด meta.ai">meta.ai <span id="metaDot" class="dot"></span></button>
 </header>
 
 <main>
+  <!-- STEP 0: best sellers -->
+  <section class="card" id="s0">
+    <h2><span class="n">🔥</span>สินค้าขายดีวันนี้ <small class="hint" id="mkCount"></small></h2>
+    <div class="hint" id="mkStat">ฐานข้อมูล 0 สินค้า</div>
+    <div class="row">
+      <button id="mkCollect" class="primary">🔄 อัปเดตวันนี้</button>
+      <button id="mkStop" class="danger sm" hidden>⏹</button>
+      <button id="mkOpen" class="ghost sm" title="เปิดหน้าตลาดสินค้า TikTok Shop">🌐 เปิดตลาดสินค้า</button>
+      <button id="mkTab" class="ghost sm" title="อ่านสินค้าจากหน้า TikTok Shop ที่เปิดอยู่">📥 เก็บจากแท็บนี้</button>
+    </div>
+    <div class="hint" id="mkState"></div>
+    <div id="mkEmpty" class="empty">
+      ยังไม่มีข้อมูลสินค้า ล็อกอิน TikTok Shop (บัญชีที่สมัครแอฟฟิลิเอต) ในเบราว์เซอร์นี้ แล้วกด <b>🔄 อัปเดตวันนี้</b>
+      ระบบจะเปิดหน้าตลาดสินค้า เลื่อนโหลดสินค้า แล้วเก็บ ยอดขาย ราคา ค่าคอม และรูปไว้ในเครื่อง
+      หรือเปิดหน้าสินค้าใดๆ ของ TikTok Shop เอง ระบบจะเก็บให้อัตโนมัติขณะเลื่อนดู
+    </div>
+    <div class="grid fgrid">
+      <label class="full"><input id="mf_q" placeholder="🔍 ค้นหาชื่อสินค้า / ร้าน / หมวด"></label>
+      <label class="full">เรียงตาม<select id="mf_sort"></select></label>
+      <label>ราคาต่ำสุด<input id="mf_minPrice" type="number" min="0" placeholder="฿"></label>
+      <label>ราคาสูงสุด<input id="mf_maxPrice" type="number" min="0" placeholder="฿"></label>
+      <label>ค่าคอมขั้นต่ำ (%)<input id="mf_minRate" type="number" min="0" placeholder="%"></label>
+      <label class="check sm"><input type="checkbox" id="mf_onlyDay"> เฉพาะที่อัปเดตวันนี้</label>
+    </div>
+    <div id="oneStatus" class="onestatus" hidden></div>
+    <div id="mkList" class="plist"></div>
+    <div class="row">
+      <button id="mkMore" class="ghost sm" hidden>ดูเพิ่ม</button>
+      <button id="mkCsv" class="ghost sm">⬇ ส่งออก CSV</button>
+    </div>
+    <details class="sub"><summary>ตั้งค่าการเก็บข้อมูล</summary>
+      <div class="grid">
+        <label class="full">ลิงก์หน้าตลาดสินค้า (เปลี่ยนได้ถ้า TikTok ย้ายหน้า)<input id="ms_url"></label>
+        <label>เลื่อนโหลดกี่รอบ<input id="ms_scrolls" type="number" min="1" max="60"></label>
+        <label>อัปเดตอัตโนมัติเวลา<input id="ms_time" type="time"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="ms_auto"> อัปเดตอัตโนมัติทุกวัน (เปิด Chrome ค้างไว้และล็อกอิน TikTok)</label>
+      <div class="row"><button id="mkClear" class="danger sm">ล้างฐานข้อมูลสินค้า</button></div>
+    </details>
+  </section>
+
   <!-- STEP 1 -->
   <section class="card" id="s1">
     <h2><span class="n">1</span>รูปสินค้า</h2>
@@ -33,7 +74,7 @@
     </div>
     <div class="row">
       <button id="capture" class="ghost">📸 แคปหน้าจอแท็บปัจจุบัน</button>
-      <span class="hint">ใส่ได้สูงสุด 4 รูป รูปแรกใช้เป็นรูปหลัก</span>
+      <span class="hint">ใส่ได้สูงสุด 8 รูป รูปแรกใช้เป็นรูปหลัก</span>
     </div>
     <div id="thumbs" class="thumbs"></div>
   </section>
@@ -84,6 +125,7 @@
       <button id="writeAI" class="primary">✍️ ให้ Meta AI เขียนบท</button>
       <button id="writeTpl" class="ghost">⚡ บทสำเร็จรูป</button>
     </div>
+    <p class="hint">Meta AI จะเขียนบทพูด หัวข้อบนจอ จุดเด่นสั้นๆ แคปชั่น และแฮชแท็ก โดยใช้ยอดขายและคะแนนรีวิวจริงจากฐานข้อมูล</p>
     <div id="clips" class="clips"></div>
     <div class="row" id="clipTools" hidden>
       <button id="dlScripts" class="ghost sm">⬇ ดาวน์โหลดบททั้งหมด (.txt)</button>
@@ -93,8 +135,32 @@
 
   <!-- STEP 5 -->
   <section class="card" id="s5">
-    <h2><span class="n">5</span>สร้างคลิปด้วย Meta AI</h2>
-    <p class="hint">ทำทีละคลิป: ภาพฉาก → ภาพตัวละครถือสินค้า → วิดีโอ ระหว่างทำงานอย่าปิดแผงนี้และแท็บ meta.ai</p>
+    <h2><span class="n">5</span><span id="s5title">สร้างคลิป</span></h2>
+    <div class="grid">
+      <label class="full">วิธีทำคลิป<select id="mk_mode">
+        <option value="real">⚡ รูปสินค้าจริง (เร็ว ทำในเครื่อง สินค้าตรงปก)</option>
+        <option value="meta">🤖 Meta AI วิดีโอ (คนถือสินค้า ใช้เวลานานกว่า)</option>
+      </select></label>
+      <label>ธีมสี<select id="mk_theme"></select></label>
+      <label>ระดับเสียงเพลง<input id="mk_musicVol" type="range" min="0" max="1" step="0.05"></label>
+      <label class="full mk-real">เสียงพากย์<select id="mk_voice">
+        <option value="none">ไม่มีเสียงพากย์ (ซับ + เพลง)</option>
+        <option value="google">เสียง Google ภาษาไทย (ฟรี ทดลอง)</option>
+        <option value="eleven">ElevenLabs (ใส่ API key)</option>
+        <option value="file">อัปโหลดไฟล์เสียงเองทีละคลิป</option>
+      </select></label>
+    </div>
+    <div id="elevenBox" class="grid mk-real" hidden>
+      <label class="full">ElevenLabs API key<input id="elevenKey" type="password" placeholder="sk_…"></label>
+      <label>Voice ID<input id="elevenVoice" placeholder="เว้นว่าง = เสียงเริ่มต้น"></label>
+      <label>Model<input id="elevenModel"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="mk_music"> ใส่เพลงประกอบ (สร้างเอง ไม่ติดลิขสิทธิ์)</label>
+    <label class="check mk-meta"><input type="checkbox" id="mk_overlay"> ใส่หัวข้อ ราคา ซับ และปุ่มกดตะกร้าลงวิดีโอ Meta AI ให้อัตโนมัติ</label>
+    <label class="check"><input type="checkbox" id="mk_fastScript"> ปุ่ม 🎬 ทำคลิปเลย: ข้าม Meta AI ใช้บทสำเร็จรูป (เร็วที่สุด)</label>
+    <p class="hint" id="s5hint"></p>
+    <div class="row mk-real"><button id="previewFrame" class="ghost sm">👁 ดูภาพตัวอย่าง</button></div>
+    <div id="renderBox" class="renderbox" hidden><canvas id="renderCanvas"></canvas><div id="renderBar" class="bar"><i></i></div></div>
     <div class="row">
       <button id="run" class="primary wide">▶ เริ่มสร้างคลิป</button>
       <button id="stop" class="danger" hidden>⏹ หยุด</button>
@@ -157,6 +223,11 @@
 
 <script src="lib/prompts.js"></script>
 <script src="lib/store.js"></script>
+<script src="lib/products.js"></script>
+<script src="lib/productdb.js"></script>
+<script src="lib/render.js"></script>
+<script src="panel-make.js"></script>
+<script src="panel-market.js"></script>
 <script src="sidepanel.js"></script>
 </body>
 </html>

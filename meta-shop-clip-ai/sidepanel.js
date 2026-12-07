@@ -7,10 +7,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const META_URLS = ['https://www.meta.ai/*', 'https://meta.ai/*'];
 
 const DEF = {
-  product: { link: '', name: '', type: '', use: '', features: [], audience: '', scene: '', scene_en: '', product_en: '', price: '', promoPrice: '', promo: '' },
+  product: { link: '', name: '', type: '', use: '', features: [], audience: '', scene: '', scene_en: '', product_en: '', price: '', promoPrice: '', promo: '', facts: null, dbId: '' },
   settings: { cats: ['review', 'promo'], count: 3, seconds: 10, gender: 'female', age: 'a25', look: 'cute', tone: 'fun', sameChar: true },
   adv: { videoMode: 'auto', attachScene: '1', tImg: 180, tVid: 480, autoDl: '1', folder: 'MetaShopClip',
-    newChatUrl: 'https://www.meta.ai/', ttUrl: 'https://www.tiktok.com/tiktokstudio/upload?from=webapp', selJson: '' },
+    newChatUrl: 'https://www.meta.ai/', ttUrl: 'https://www.tiktok.com/tiktokstudio/upload?from=webapp', selJson: '',
+    elevenKey: '', elevenVoice: '', elevenModel: 'eleven_v3' },
+  market: { url: 'https://affiliate.tiktok.com/product/marketplace?shop_region=TH', scrolls: 12, auto: false, time: '09:00',
+    sort: 'hot', q: '', minPrice: '', maxPrice: '', minRate: '', onlyDay: false },
+  make: { mode: 'real', theme: 'auto', voice: 'none', music: true, musicVol: 0.5, overlay: true, fastScript: false },
   tt: { when: 'now', start: '', gap: 120, product: '', auto: true },
   clips: [],
   res: {} // per clip: { scene, char, video, tt } status strings
@@ -20,6 +24,7 @@ let IMAGES = []; // product images (data URLs)
 const MEDIA = {}; // i -> { scene, char, video } data URLs
 let STOP = false;
 let BUSY = false;
+const MAX_IMAGES = 8;
 
 // ---------------- utils ----------------
 function log(...a) {
@@ -175,7 +180,7 @@ async function normalizeImage(src, crop) {
   return cv.toDataURL('image/jpeg', 0.92);
 }
 async function addImage(dataUrl, crop) {
-  if (IMAGES.length >= 4) { toast('ใส่ได้สูงสุด 4 รูป', 'err'); return; }
+  if (IMAGES.length >= MAX_IMAGES) { toast(`ใส่ได้สูงสุด ${MAX_IMAGES} รูป`, 'err'); return; }
   IMAGES.push(await normalizeImage(dataUrl, crop));
   await MSCStore.set('images', IMAGES);
   renderThumbs();
@@ -237,6 +242,7 @@ async function fetchFromLink() {
   const m = /https?:\/\/\S+/.exec(url);
   if (!m) { toast('วางลิงก์สินค้าที่ขึ้นต้นด้วย https:// ก่อน', 'err'); return; }
   url = m[0];
+  if (S.product.dbId && !url.includes(S.product.dbId)) { S.product.facts = null; S.product.dbId = ''; }
   S.product.link = url; save();
   const tab = await chrome.tabs.create({ url, active: false });
   let data = null;
@@ -402,6 +408,7 @@ function bindSettings() {
 // ---------------- clips (step 4) ----------------
 async function clearMedia() {
   for (const k of Object.keys(MEDIA)) delete MEDIA[k];
+  for (const k of Object.keys(VOICE_FILES)) delete VOICE_FILES[k];
   const imgs = IMAGES;
   await MSCStore.clear();
   await MSCStore.set('images', imgs);
@@ -442,7 +449,7 @@ async function writeScripts(useAI) {
   toast(fallback ? `เขียนบทเสร็จ (${fallback} คลิปใช้บทสำเร็จรูปแทน)` : `Meta AI เขียนบทเสร็จ ${out.length} คลิป`, fallback ? '' : 'ok');
 }
 
-const STEP_NAMES = { scene: 'ฉาก', char: 'ตัวละคร', video: 'วิดีโอ', tt: 'TikTok' };
+const STEP_NAMES = { scene: 'ฉาก', char: 'ตัวละคร', video: 'คลิป', tt: 'TikTok' };
 function pillClass(v) { return !v ? '' : v === 'done' || v === 'posted' ? 'done' : v === 'run' ? 'run' : 'err'; }
 function pillText(k, v) {
   const map = { run: 'กำลังทำ', done: 'เสร็จ', posted: 'โพสต์แล้ว', err: 'ผิดพลาด', manual: 'รอคุณ', skip: 'ข้าม' };
@@ -457,7 +464,7 @@ function renderClip(i) {
   const r = S.res[i] || {};
   const m = MEDIA[i] || {};
   el.classList.toggle('off', !c.sel);
-  el.querySelector('.steps').innerHTML = ['scene', 'char', 'video', 'tt'].map(k => `<span class="pill ${pillClass(r[k])}">${pillText(k, r[k])}</span>`).join('');
+  el.querySelector('.steps').innerHTML = (S.make.mode === 'real' ? ['video', 'tt'] : ['scene', 'char', 'video', 'tt']).map(k => `<span class="pill ${pillClass(r[k])}">${pillText(k, r[k])}</span>`).join('');
   const media = el.querySelector('.media');
   media.innerHTML = '';
   if (m.scene) media.insertAdjacentHTML('beforeend', `<img src="${m.scene}" title="ฉาก">`);
@@ -486,6 +493,8 @@ function renderClips() {
         <button class="ghost sm one">▶ ทำคลิปนี้</button>
         <button class="ghost sm own">🎞 ใช้วิดีโอของฉัน</button>
         <input type="file" accept="video/*" class="ownFile" hidden>
+        <button class="ghost sm voiceBtn" ${S.make.voice === 'file' ? '' : 'hidden'}>🎙 ไฟล์เสียง${VOICE_FILES[i] ? ' ✓' : ''}</button>
+        <input type="file" accept="audio/*" class="voiceFile" hidden>
       </div>
       <details class="prompts"><summary class="hint">ดูพรอมต์ (คัดลอกไปทำเองได้)</summary>
         <div class="hint">ฉาก</div><pre class="pScene"></pre>
@@ -518,6 +527,15 @@ function renderClips() {
     };
     d.querySelector('.one').onclick = e => withBusy(e.target, () => runClips([i]));
     d.querySelector('.own').onclick = () => d.querySelector('.ownFile').click();
+    d.querySelector('.voiceBtn').onclick = () => d.querySelector('.voiceFile').click();
+    d.querySelector('.voiceFile').onchange = async e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      VOICE_FILES[i] = await f.arrayBuffer();
+      await MSCStore.set(`v:${i}`, VOICE_FILES[i]);
+      d.querySelector('.voiceBtn').textContent = '🎙 ไฟล์เสียง ✓';
+      toast(`ใส่เสียงพากย์คลิป ${c.no} แล้ว`, 'ok');
+    };
     d.querySelector('.ownFile').onchange = async e => {
       const f = e.target.files[0];
       if (!f) return;
@@ -566,6 +584,7 @@ async function runClip(i) {
   const tVid = (Number(adv.tVid) || 480) * 1000;
   const dl = adv.autoDl === '1';
   if (!IMAGES.length) throw new Error('ไม่มีรูปสินค้า');
+  if (S.make.mode === 'real') { if (!m.video) await renderReal(i); return; }
 
   if (!m.scene) {
     setRes(i, 'scene', 'run');
@@ -613,8 +632,11 @@ async function runClip(i) {
         media = Object.assign({ tabId: r.tabId }, r.media[0]);
       }
       await putMedia(i, 'video', await toDataUrl(media.src, media.tabId));
-      setRes(i, 'video', 'done');
       if (dl) download(m.video, `clip${nn(i)}_3_video.${extOf(m.video, 'video')}`);
+      if (S.make.overlay) {
+        try { await renderOverlay(i); } catch (e) { if (e.message === 'ABORTED') throw e; log(`ใส่ข้อความลงวิดีโอคลิป ${i + 1} ไม่สำเร็จ:`, e.message); }
+      }
+      setRes(i, 'video', 'done');
     } catch (e) { setRes(i, 'video', e.message === 'ABORTED' ? '' : 'err'); throw e; }
   }
 }
@@ -646,6 +668,8 @@ async function runClips(only) {
 }
 async function stopAll() {
   STOP = true;
+  if (RENDER_SIGNAL) RENDER_SIGNAL.stop = true;
+  chrome.runtime.sendMessage({ ns: 'msc-prod', cmd: 'stopCollect' }).catch(() => {});
   const t = await metaTab();
   if (t) sendTab(t.id, { ns: 'msc-meta', cmd: 'abort' }, 0);
   const tt = await ttTab();
@@ -780,7 +804,7 @@ async function ttRun() {
 function ttRunClick(e) { withBusy(e.target, ttRun); }
 
 // ---------------- advanced ----------------
-const ADV = ['videoMode', 'attachScene', 'tImg', 'tVid', 'autoDl', 'folder', 'newChatUrl', 'ttUrl', 'selJson'];
+const ADV = ['videoMode', 'attachScene', 'tImg', 'tVid', 'autoDl', 'folder', 'newChatUrl', 'ttUrl', 'selJson', 'elevenKey', 'elevenVoice', 'elevenModel'];
 function bindAdv() {
   ADV.forEach(k => {
     const el = $('#' + k);
@@ -802,7 +826,8 @@ async function init() {
     const o = st.msc;
     S = Object.assign(JSON.parse(JSON.stringify(DEF)), o, {
       product: Object.assign({}, DEF.product, o.product), settings: Object.assign({}, DEF.settings, o.settings),
-      adv: Object.assign({}, DEF.adv, o.adv), tt: Object.assign({}, DEF.tt, o.tt)
+      adv: Object.assign({}, DEF.adv, o.adv), tt: Object.assign({}, DEF.tt, o.tt),
+      market: Object.assign({}, DEF.market, o.market), make: Object.assign({}, DEF.make, o.make)
     });
     for (const r of Object.values(S.res || {})) for (const k of Object.keys(r)) if (r[k] === 'run') r[k] = '';
   }
@@ -811,7 +836,8 @@ async function init() {
     MEDIA[i] = {};
     for (const k of ['scene', 'char', 'video']) { const v = await MSCStore.get(`m:${i}:${k}`); if (v) MEDIA[i][k] = v; }
   }
-  bindProduct(); bindSettings(); bindTT(); bindAdv();
+  for (let i = 0; i < S.clips.length; i++) { const v = await MSCStore.get(`v:${i}`); if (v) VOICE_FILES[i] = v; }
+  bindProduct(); bindSettings(); bindTT(); bindAdv(); bindMake(); await initMarket();
   renderThumbs(); renderProduct(); renderSettings(); renderClips();
 
   const drop = $('#drop');

@@ -8,25 +8,25 @@
   'use strict';
 
   const CATEGORIES = [
-    { id: 'review', name: 'รีวิวสินค้า', hint: 'รีวิวจากการใช้จริง จริงใจ',
+    { id: 'review', head: ['รีวิวจริง ไม่อวย!', 'ใช้จริงต้องบอกต่อ'], name: 'รีวิวสินค้า', hint: 'รีวิวจากการใช้จริง จริงใจ',
       action: 'holds the product up close to the camera, uses it briefly and nods with genuine satisfaction' },
-    { id: 'promo', name: 'บอกโปรโมชั่น', hint: 'แจ้งราคา ส่วนลด โปรพิเศษ',
+    { id: 'promo', head: ['ลดราคาแรงมาก!', 'โปรนี้คุ้มสุดๆ'], name: 'บอกโปรโมชั่น', hint: 'แจ้งราคา ส่วนลด โปรพิเศษ',
       action: 'excitedly holds the product next to the face, points at it and then points down toward the bottom of the screen' },
-    { id: 'problem', name: 'ปัญหา → ทางแก้', hint: 'เล่าปัญหาที่เจอ แล้วสินค้านี้ช่วยได้',
+    { id: 'problem', head: ['ปัญหานี้จบแล้ว!', 'ตัวช่วยที่ต้องมี'], name: 'ปัญหา → ทางแก้', hint: 'เล่าปัญหาที่เจอ แล้วสินค้านี้ช่วยได้',
       action: 'starts with a frustrated expression, then picks up the product, uses it and smiles with relief' },
-    { id: 'unbox', name: 'แกะกล่อง', hint: 'แกะพัสดุ โชว์ของจริง',
+    { id: 'unbox', head: ['แกะกล่องของจริง!', 'ของมาส่งแล้ว!'], name: 'แกะกล่อง', hint: 'แกะพัสดุ โชว์ของจริง',
       action: 'opens a delivery parcel on the table, takes out the product and shows it to the camera with delight' },
-    { id: 'howto', name: 'สอนวิธีใช้', hint: 'สาธิตวิธีใช้ทีละขั้น',
+    { id: 'howto', head: ['ใช้ง่ายมาก ดูนะ!', 'สอนใช้ใน 10 วิ'], name: 'สอนวิธีใช้', hint: 'สาธิตวิธีใช้ทีละขั้น',
       action: 'demonstrates how to use the product step by step with clear hand movements while explaining' },
-    { id: 'beforeafter', name: 'ก่อน/หลังใช้', hint: 'เทียบผลก่อนและหลังใช้',
+    { id: 'beforeafter', head: ['ก่อน VS หลังใช้', 'เห็นผลชัดมาก!'], name: 'ก่อน/หลังใช้', hint: 'เทียบผลก่อนและหลังใช้',
       action: 'shows the situation before, uses the product, then proudly presents the improved result' },
-    { id: 'compare', name: 'เทียบของเดิม', hint: 'ดีกว่าของที่เคยใช้ยังไง',
+    { id: 'compare', head: ['ดีกว่าแบบเดิมเยอะ', 'เลิกใช้แบบเดิมแล้ว'], name: 'เทียบของเดิม', hint: 'ดีกว่าของที่เคยใช้ยังไง',
       action: 'puts an old ordinary item aside, picks up the product and shows why it is better' },
-    { id: 'lifestyle', name: 'ใช้ในชีวิตประจำวัน', hint: 'สินค้าในชีวิตจริง ดูน่าใช้',
+    { id: 'lifestyle', head: ['ของมันต้องมี!', 'ใช้ทุกวันเลย'], name: 'ใช้ในชีวิตประจำวัน', hint: 'สินค้าในชีวิตจริง ดูน่าใช้',
       action: 'casually uses the product in a relaxed everyday moment, smiling naturally at the camera' },
-    { id: 'gift', name: 'ของขวัญ/บอกต่อ', hint: 'ซื้อให้คนที่รัก บอกต่อเพื่อน',
+    { id: 'gift', head: ['ของขวัญที่ใช่!', 'บอกต่อเพื่อนเลย'], name: 'ของขวัญ/บอกต่อ', hint: 'ซื้อให้คนที่รัก บอกต่อเพื่อน',
       action: 'happily presents the product like a gift toward the camera with both hands' },
-    { id: 'urgent', name: 'ของใกล้หมด รีบกด', hint: 'สต็อกจำกัด เร่งตัดสินใจ',
+    { id: 'urgent', head: ['ใกล้หมดแล้ว!', 'รีบกดก่อนหมด!'], name: 'ของใกล้หมด รีบกด', hint: 'สต็อกจำกัด เร่งตัดสินใจ',
       action: 'urgently holds the product toward the camera, talks fast and points down toward the bottom of the screen' }
   ];
   const CAT = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
@@ -163,6 +163,16 @@
     };
   }
 
+  // real numbers from the best-seller database (only facts we actually captured)
+  function factLines(f) {
+    if (!f) return [];
+    return [
+      f.soldText && `ยอดขายจริงบน TikTok Shop: ${f.soldText} ชิ้น`,
+      f.gain && `ขายเพิ่มวันนี้ราว ${f.gain} ชิ้น`,
+      f.rating && `คะแนนรีวิว ${f.rating}/5`,
+      f.discount && `ลดราคา ${f.discount}%`
+    ].filter(Boolean);
+  }
   function productBrief(p) {
     const lines = [
       `ชื่อสินค้า: ${p.name || '-'}`,
@@ -172,7 +182,8 @@
       p.audience && `กลุ่มลูกค้า: ${p.audience}`,
       p.price && `ราคาปกติ: ${p.price}`,
       p.promoPrice && `ราคาโปร: ${p.promoPrice}`,
-      p.promo && `โปรโมชั่น: ${p.promo}`
+      p.promo && `โปรโมชั่น: ${p.promo}`,
+      ...factLines(p.facts)
     ];
     return lines.filter(Boolean).join(' | ');
   }
@@ -189,11 +200,13 @@
       ข้อมูลสินค้า: ${productBrief(product)}.
       แต่ละคลิปยาว ${sec} วินาที เป็นคนพูดหน้ากล้องคนเดียว โทน${tone} บทพูดภาษาไทยภาษาพูดธรรมชาติ ยาวไม่เกิน ${limit} ตัวอักษร
       ต้องมีประโยคเปิดที่ดึงความสนใจใน 2 วินาทีแรก และปิดด้วยการชวนกดตะกร้า.
+      ถ้ามียอดขายจริงหรือคะแนนรีวิวในข้อมูล ใช้ตัวเลขนั้นได้ แต่ห้ามแต่งตัวเลขขึ้นเอง.
       ${list}.${avoid}
       ห้ามอ้างสรรพคุณเกินจริง ห้ามอ้างผลทางการแพทย์ ห้ามบอกว่าดีที่สุดหรืออันดับหนึ่ง.
       ให้ตอบโดยพิมพ์คำว่า ${SCRIPT_MARKER} ขึ้นบรรทัดแรก แล้วตามด้วย JSON array เท่านั้น แต่ละรายการมีคีย์:
       no = เลขคลิป, category = รหัสหมวดตามที่ให้, title = ชื่อคลิปสั้นๆ, hook = ประโยคเปิด, dialogue = บทพูดทั้งหมดรวมประโยคเปิด,
       action_en = ท่าทางของคนในคลิปเป็นภาษาอังกฤษ 1 ประโยค, scene_en = ฉากของคลิปนี้เป็นภาษาอังกฤษสั้นๆ (ให้แต่ละคลิปต่างกันเล็กน้อย),
+      headline = ข้อความตัวใหญ่บนจอช่วงเปิดคลิป ไม่เกิน 22 ตัวอักษร, points = array ข้อความสั้นบนจอ 2-3 ข้อ ข้อละไม่เกิน 18 ตัวอักษร,
       caption = แคปชั่นโพสต์ TikTok ภาษาไทย 1-2 บรรทัดพร้อมอีโมจิ, hashtags = array แฮชแท็ก 4-6 อัน`);
   }
 
@@ -249,12 +262,19 @@
     tags = (Array.isArray(tags) ? tags : []).map(clean).filter(Boolean).map(t => (t.startsWith('#') ? t : '#' + t));
     if (!tags.length) tags = defaultHashtags(product);
     const dialogue = clean(raw.dialogue) || tpl.dialogue;
+    let points = raw.points;
+    if (typeof points === 'string') points = points.split(/\n|,|•|\|/);
+    points = (Array.isArray(points) ? points : []).map(clean).filter(Boolean);
+    if (!points.length) points = (product.features || []).slice(i % 2, (i % 2) + 3);
+    const hook = clean(raw.hook) || tpl.hook;
     return {
       no: i + 1,
       cat: c,
       title: clean(raw.title) || `${CAT[c].name} #${i + 1}`,
-      hook: clean(raw.hook) || tpl.hook,
+      hook,
       dialogue,
+      headline: (clean(raw.headline) || CAT[c].head[Math.floor(i / nCats) % CAT[c].head.length]).slice(0, 40),
+      points: points.map(x => x.slice(0, 30)).slice(0, 3),
       action_en: clean(raw.action_en) || CAT[c].action,
       scene_en: clean(raw.scene_en) || product.scene_en || '',
       caption: clean(raw.caption) || `${clean(raw.hook) || tpl.hook} ${product.name || ''} 🛒 กดตะกร้าเลย`.trim(),
@@ -341,7 +361,7 @@
     CATEGORIES, CAT, GENDERS, AGES, LOOKS, TONES,
     ANALYZE_MARKER, SCRIPT_MARKER,
     oneLine, dialogueLimit, distributeCategories, personFor,
-    buildAnalyzePrompt, parseJsonFrom, normalizeProduct, productBrief,
+    buildAnalyzePrompt, parseJsonFrom, normalizeProduct, productBrief, factLines,
     buildScriptPrompt, normalizeClip, templateClips, defaultHashtags,
     buildScenePrompt, buildCharacterPrompt, buildVideoPrompt,
     captionText, scriptsText, scheduleTimes, safeName
