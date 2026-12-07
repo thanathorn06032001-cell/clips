@@ -1,9 +1,9 @@
 import json, os, subprocess, wave, numpy as np
-S = json.load(open("script.json")); SR = 44100; LEAD = 0.6; THR = 10 ** (-45 / 20)
+S = json.load(open("script.json")); T = float(os.environ.get("TEMPO", "1")); SR = 44100; LEAD = 0.6; THR = 10 ** (-45 / 20)
 VIS = lambda c: 0 if (c.isspace() or "ั" == c or "ิ" <= c <= "ฺ" or "็" <= c <= "๎") else 1
 def load(i):  # decode + trim silence at both ends; returns audio and seconds cut from the start
     w = f"vo/{i:02d}.wav"
-    subprocess.run(["ffmpeg","-v","error","-y","-i",f"vo/{i:02d}.mp3","-ac","1","-ar",str(SR),w],check=True)
+    subprocess.run(["ffmpeg","-v","error","-y","-i",f"vo/{i:02d}.mp3","-af",f"atempo={T}","-ac","1","-ar",str(SR),w],check=True)
     x = wave.open(w); a = np.frombuffer(x.readframes(x.getnframes()),"<i2").astype(np.float32)/32768
     on = np.nonzero(np.abs(a) > THR)[0]; i0 = max(0, on[0] - int(0.02*SR)) if len(on) else 0; i1 = min(len(a), on[-1] + int(0.02*SR)) if len(on) else len(a)
     return a[i0:i1], i0 / SR
@@ -13,7 +13,7 @@ def warp(i, cut, dur):  # [[text fraction, seconds after phrase start], ...] fro
     A = json.load(open(f)); ch, ts = A["characters"], A["character_start_times_seconds"]; pts, n, tag = [], 0, False
     for c, s in zip(ch, ts):
         if c == "[": tag = True
-        if not tag and VIS(c): pts.append([n, s - cut]); n += 1
+        if not tag and VIS(c): pts.append([n, s / T - cut]); n += 1
         if c == "]": tag = False
     if n < 2: return None
     return [[round(k / n, 4), round(min(max(t, 0), dur), 3)] for k, t in pts] + [[1, round(dur, 3)]]
