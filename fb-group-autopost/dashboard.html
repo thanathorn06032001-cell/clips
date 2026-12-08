@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>FB GROUP AUTO POST</title>
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<header>
+  <img src="icons/icon48.png" alt="">
+  <div>
+    <h1>FB GROUP AUTO POST</h1>
+    <p>ใส่รูป + ข้อความ เลือกกลุ่ม ตั้งเวลา แล้วกดปุ่มเดียว ระบบโพสต์ให้ทีละกลุ่มอัตโนมัติ</p>
+  </div>
+</header>
+
+<div class="warn">
+  ⚠️ ต้องล็อกอิน Facebook ไว้ใน Chrome นี้ และเปิด Chrome ทิ้งไว้ระหว่างโพสต์ ·
+  Facebook อาจจำกัดบัญชีถ้าโพสต์ถี่หรือโพสต์ข้อความเดิมซ้ำๆ หลายกลุ่ม แนะนำทุก 10 นาทีขึ้นไป และโพสต์เฉพาะกลุ่มที่อนุญาตให้ขายของ/โฆษณา
+</div>
+
+<main>
+  <section class="card">
+    <h2>1. รูปภาพ <small id="imgCount"></small></h2>
+    <label id="drop" class="drop">
+      <input id="file" type="file" accept="image/*" multiple hidden>
+      <span>ลากรูปมาวาง หรือ <u>คลิกเพื่อเลือกรูป</u> (สูงสุด 10 รูป)</span>
+    </label>
+    <div id="thumbs" class="thumbs"></div>
+  </section>
+
+  <section class="card">
+    <h2>2. ข้อความโพสต์</h2>
+    <textarea id="text" rows="8" placeholder="พิมพ์ข้อความที่จะโพสต์..."></textarea>
+    <div class="hint" id="textLen"></div>
+  </section>
+
+  <section class="card wide">
+    <h2>3. กลุ่มที่จะโพสต์ <small id="groupCount"></small></h2>
+    <div class="row">
+      <button id="fetchGroups" class="btn">🔎 ดึงกลุ่มที่ฉันเป็นสมาชิกอัตโนมัติ</button>
+      <button id="selAll" class="btn light">เลือกทั้งหมด</button>
+      <button id="selNone" class="btn light">ไม่เลือกเลย</button>
+      <button id="delSel" class="btn light danger">ลบกลุ่มที่เลือก</button>
+      <span id="fetchMsg" class="hint"></span>
+    </div>
+    <details>
+      <summary>หรือวางลิงก์กลุ่มเอง</summary>
+      <textarea id="links" rows="4" placeholder="https://www.facebook.com/groups/xxxxxxxx&#10;https://www.facebook.com/groups/yyyyyyyy (บรรทัดละ 1 ลิงก์)"></textarea>
+      <button id="addLinks" class="btn light">+ เพิ่มลิงก์</button>
+    </details>
+    <input id="filter" type="search" placeholder="ค้นหาชื่อกลุ่ม...">
+    <ul id="groups" class="groups"></ul>
+  </section>
+
+  <section class="card">
+    <h2>4. ตั้งเวลา</h2>
+    <label class="field">โพสต์ทีละ 1 กลุ่ม ทุกๆ
+      <select id="interval">
+        <option value="5">5 นาที</option>
+        <option value="10">10 นาที</option>
+        <option value="15">15 นาที</option>
+        <option value="20">20 นาที</option>
+        <option value="30">30 นาที</option>
+        <option value="60">1 ชั่วโมง</option>
+        <option value="custom">กำหนดเอง…</option>
+      </select>
+      <input id="intervalCustom" type="number" min="1" max="1440" hidden> <span id="minLabel" hidden>นาที</span>
+    </label>
+    <label class="field">จำนวนรอบ
+      <select id="rounds">
+        <option value="1">1 รอบ (โพสต์ทุกกลุ่มครั้งเดียวแล้วหยุด)</option>
+        <option value="2">2 รอบ</option>
+        <option value="3">3 รอบ</option>
+        <option value="0">วนไปเรื่อยๆ จนกว่าจะกดหยุด</option>
+      </select>
+    </label>
+    <label class="check"><input id="showTab" type="checkbox"> เปิดแท็บ Facebook ให้เห็นตอนโพสต์ (แนะนำ ทำงานได้แน่นอนกว่า)</label>
+    <label class="check"><input id="closeTab" type="checkbox"> ปิดแท็บอัตโนมัติหลังโพสต์</label>
+    <div class="hint" id="estimate"></div>
+  </section>
+
+  <section class="card">
+    <h2>5. เริ่มทำงาน</h2>
+    <button id="startStop" class="big">▶ เริ่มโพสต์อัตโนมัติ</button>
+    <button id="testOne" class="btn light">🧪 ทดสอบโพสต์ 1 กลุ่มตอนนี้</button>
+    <div id="status" class="status">ยังไม่ได้เริ่ม</div>
+  </section>
+
+  <section class="card wide">
+    <h2>ประวัติการโพสต์ <button id="clearLog" class="btn light small">ล้าง</button></h2>
+    <table class="log"><tbody id="log"></tbody></table>
+  </section>
+</main>
+
+<script src="dashboard.js"></script>
+</body>
+</html>
