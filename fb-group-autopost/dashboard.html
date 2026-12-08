@@ -27,16 +27,39 @@
       <span>ลากรูปมาวาง หรือ <u>คลิกเพื่อเลือกรูป</u> (สูงสุด 10 รูป)</span>
     </label>
     <div id="thumbs" class="thumbs"></div>
+    <label class="field">ลำดับรูปในแต่ละโพสต์
+      <select id="imageMode">
+        <option value="rotate">หมุนลำดับ — แต่ละกลุ่มได้รูปแรกไม่ซ้ำกัน (1-2-3, 2-3-1, 3-1-2 …)</option>
+        <option value="shuffle">สุ่มลำดับรูปทุกโพสต์</option>
+        <option value="fixed">ใช้ลำดับเดิมทุกโพสต์</option>
+      </select>
+    </label>
+    <div class="hint">ลำดับรูปตั้งต้นคือตัวเลขบนรูป กด ◀ ▶ เพื่อย้ายลำดับ</div>
   </section>
 
   <section class="card">
-    <h2>2. ข้อความโพสต์</h2>
-    <textarea id="text" rows="8" placeholder="พิมพ์ข้อความที่จะโพสต์..."></textarea>
+    <h2>2. ข้อความโพสต์ <small>(ใส่ได้ 3 แบบ ช่องที่ว่างจะข้ามไป)</small></h2>
+    <div class="tabs">
+      <button class="tab active" data-i="0">ข้อความ 1</button>
+      <button class="tab" data-i="1">ข้อความ 2</button>
+      <button class="tab" data-i="2">ข้อความ 3</button>
+    </div>
+    <textarea class="text" data-i="0" rows="7" placeholder="ข้อความแบบที่ 1..."></textarea>
+    <textarea class="text" data-i="1" rows="7" placeholder="ข้อความแบบที่ 2 (ไม่ใส่ก็ได้)" hidden></textarea>
+    <textarea class="text" data-i="2" rows="7" placeholder="ข้อความแบบที่ 3 (ไม่ใส่ก็ได้)" hidden></textarea>
     <div class="hint" id="textLen"></div>
+    <label class="field">วิธีสลับข้อความ
+      <select id="textMode">
+        <option value="perGroup">สลับทุกกลุ่ม — กลุ่มติดกันได้คนละข้อความ รอบถัดไปก็เลื่อนไปข้อความถัดไป</option>
+        <option value="perRound">สลับทุกรอบ — ในรอบเดียวกันทุกกลุ่มใช้ข้อความเดียวกัน</option>
+        <option value="random">สุ่มข้อความทุกโพสต์</option>
+      </select>
+    </label>
   </section>
 
   <section class="card wide">
     <h2>3. กลุ่มที่จะโพสต์ <small id="groupCount"></small></h2>
+    <div class="hint" style="margin:-6px 0 10px">ระบบโพสต์เฉพาะกลุ่มที่ติ๊ก ✓ ไว้ เรียงตามลำดับในรายการนี้</div>
     <div class="row">
       <button id="fetchGroups" class="btn">🔎 ดึงกลุ่มที่ฉันเป็นสมาชิกอัตโนมัติ</button>
       <button id="selAll" class="btn light">เลือกทั้งหมด</button>
@@ -55,7 +78,18 @@
 
   <section class="card">
     <h2>4. ตั้งเวลา</h2>
-    <label class="field">โพสต์ทีละ 1 กลุ่ม ทุกๆ
+    <label class="check"><input type="radio" name="mode" value="all"> <b>โพสต์ทุกกลุ่มในแต่ละรอบ</b></label>
+    <label class="check"><input type="radio" name="mode" value="one"> <b>โพสต์ทีละ 1 กลุ่ม</b> แล้วรอจนครบเวลาค่อยโพสต์กลุ่มถัดไป</label>
+    <label class="field" id="gapField">เว้นระหว่างกลุ่ม
+      <select id="gap">
+        <option value="30">30 วินาที</option>
+        <option value="60">1 นาที</option>
+        <option value="120">2 นาที</option>
+        <option value="180">3 นาที</option>
+        <option value="300">5 นาที</option>
+      </select>
+    </label>
+    <label class="field"><span id="intervalLabel">เริ่มรอบใหม่ทุกๆ</span>
       <select id="interval">
         <option value="5">5 นาที</option>
         <option value="10">10 นาที</option>
@@ -63,6 +97,8 @@
         <option value="20">20 นาที</option>
         <option value="30">30 นาที</option>
         <option value="60">1 ชั่วโมง</option>
+        <option value="120">2 ชั่วโมง</option>
+        <option value="180">3 ชั่วโมง</option>
         <option value="custom">กำหนดเอง…</option>
       </select>
       <input id="intervalCustom" type="number" min="1" max="1440" hidden> <span id="minLabel" hidden>นาที</span>
@@ -72,6 +108,8 @@
         <option value="1">1 รอบ (โพสต์ทุกกลุ่มครั้งเดียวแล้วหยุด)</option>
         <option value="2">2 รอบ</option>
         <option value="3">3 รอบ</option>
+        <option value="5">5 รอบ</option>
+        <option value="10">10 รอบ</option>
         <option value="0">วนไปเรื่อยๆ จนกว่าจะกดหยุด</option>
       </select>
     </label>

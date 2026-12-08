@@ -3,16 +3,24 @@ const $ = (id) => document.getElementById(id);
 const MAX_IMAGES = 10;
 const FB = 'https://www.facebook.com';
 
-let state = { settings: {}, groups: [], post: { text: '', images: [] }, run: {}, logs: [] };
+let state = { settings: {}, groups: [], post: { texts: ['', '', ''], images: [] }, run: {}, logs: [] };
+let curText = 0;
+const hasContent = () => state.post.texts.some((t) => t.trim()) || state.post.images.length > 0;
 
 const send = (msg) => chrome.runtime.sendMessage(msg);
 const save = (obj) => chrome.storage.local.set(obj);
 
 async function loadAll() {
   const s = await chrome.storage.local.get(['settings', 'groups', 'post', 'run', 'logs']);
-  state.settings = { intervalMin: 10, rounds: 1, showTab: true, closeTab: true, ...(s.settings || {}) };
+  state.settings = {
+    mode: 'all', intervalMin: 10, gapSec: 60, rounds: 1, textMode: 'perGroup', imageMode: 'rotate',
+    showTab: true, closeTab: true, ...(s.settings || {})
+  };
   state.groups = s.groups || [];
-  state.post = { text: '', images: [], ...(s.post || {}) };
+  const p = s.post || {};
+  const texts = Array.isArray(p.texts) ? [...p.texts] : [p.text || ''];
+  while (texts.length < 3) texts.push('');
+  state.post = { texts, images: p.images || [] };
   state.run = s.run || {};
   state.logs = s.logs || [];
 }
@@ -50,14 +58,14 @@ function renderImages() {
   state.post.images.forEach((img, i) => {
     const d = document.createElement('div');
     d.className = 'thumb';
-    d.innerHTML = `<img alt=""><button title="ลบรูป">✕</button>`;
+    d.innerHTML = `<img alt=""><span class="num">${i + 1}</span><button class="del" title="ลบรูป">✕</button>` +
+      `<button class="mv l" title="ย้ายไปก่อน">◀</button><button class="mv r" title="ย้ายไปหลัง">▶</button>`;
     d.querySelector('img').src = img.dataUrl;
-    d.querySelector('button').onclick = async (e) => {
-      e.preventDefault();
-      state.post.images.splice(i, 1);
-      await save({ post: state.post });
-      renderImages();
-    };
+    const imgs = state.post.images;
+    const act = (fn) => async (e) => { e.preventDefault(); fn(); await save({ post: state.post }); renderImages(); };
+    d.querySelector('.del').onclick = act(() => imgs.splice(i, 1));
+    d.querySelector('.mv.l').onclick = act(() => { if (i > 0) [imgs[i - 1], imgs[i]] = [imgs[i], imgs[i - 1]]; });
+    d.querySelector('.mv.r').onclick = act(() => { if (i < imgs.length - 1) [imgs[i + 1], imgs[i]] = [imgs[i], imgs[i + 1]]; });
     box.appendChild(d);
   });
   $('imgCount').textContent = state.post.images.length ? `(${state.post.images.length} รูป)` : '';
@@ -79,13 +87,15 @@ function renderGroups() {
   if (!list.length) {
     ul.innerHTML = `<li class="empty">${state.groups.length ? 'ไม่พบกลุ่มที่ค้นหา' : 'ยังไม่มีกลุ่ม — กด "ดึงกลุ่มที่ฉันเป็นสมาชิกอัตโนมัติ" หรือวางลิงก์กลุ่มเอง'}</li>`;
   }
+  const selOrder = state.groups.filter((g) => g.selected).map((g) => g.id);
   for (const g of list) {
     const li = document.createElement('li');
     if (state.run.current === g.id) li.className = 'current';
-    li.innerHTML = `<input type="checkbox"><span class="name"></span><a target="_blank">เปิดกลุ่ม</a><button class="btn light small" title="โพสต์กลุ่มนี้ทันที">โพสต์เลย</button>`;
+    const no = selOrder.indexOf(g.id);
+    li.innerHTML = `<span class="no">${no >= 0 ? no + 1 + '.' : ''}</span><input type="checkbox"><span class="name"></span><a target="_blank">เปิดกลุ่ม</a><button class="btn light small" title="โพสต์กลุ่มนี้ทันที">โพสต์เลย</button>`;
     const cb = li.querySelector('input');
     cb.checked = !!g.selected;
-    cb.onchange = async () => { g.selected = cb.checked; await save({ groups: state.groups }); updateCounts(); };
+    cb.onchange = async () => { g.selected = cb.checked; await save({ groups: state.groups }); renderGroups(); };
     li.querySelector('.name').textContent = g.name;
     li.querySelector('a').href = g.url;
     li.querySelector('button').onclick = () => testPost(g.id);
@@ -99,15 +109,29 @@ function updateCounts() {
   $('groupCount').textContent = `(เลือก ${sel} / ทั้งหมด ${state.groups.length} กลุ่ม)`;
   const iv = intervalValue();
   const rounds = Number(state.settings.rounds);
-  if (sel) {
-    const mins = (sel - 1) * iv;
+  const st = state.settings;
+  if (!sel) { $('estimate').textContent = ''; return; }
+  if (st.mode === 'all') {
+    const gapMin = (Number(st.gapSec) || 60) / 60;
+    const roundLen = (sel - 1) * gapMin + 0.5; // +โพสต์กลุ่มสุดท้าย ~30 วิ
+    const every = Math.max(iv, roundLen + gapMin);
+    let t = `เลือก ${sel} กลุ่ม เว้นกลุ่มละ ${fmtGap(st.gapSec)} → 1 รอบใช้ประมาณ ${fmtDur(Math.ceil(roundLen))}`;
+    if (roundLen + gapMin > iv) t += `\n⚠️ 1 รอบใช้เวลานานกว่า ${iv} นาที รอบใหม่จะเริ่มต่อทันทีหลังรอบเดิมเสร็จ (ประมาณทุก ${fmtDur(Math.ceil(every))})`;
+    else t += ` แล้วเริ่มรอบใหม่ทุก ${fmtDur(iv)}`;
+    if (rounds > 0) t += `\nทั้งหมด ${rounds} รอบ = ${sel * rounds} โพสต์ ใช้เวลาประมาณ ${fmtDur(Math.ceil((rounds - 1) * every + roundLen))}`;
+    else t += `\nวนไปเรื่อยๆ ≈ ${Math.round((sel * 60) / every)} โพสต์ต่อชั่วโมง`;
+    $('estimate').textContent = t;
+  } else {
     const total = rounds > 0 ? (sel * rounds - 1) * iv : null;
     $('estimate').textContent = total != null
       ? `เลือก ${sel} กลุ่ม × ${rounds} รอบ ทุก ${iv} นาที → ใช้เวลาประมาณ ${fmtDur(total)}`
-      : `เลือก ${sel} กลุ่ม ทุก ${iv} นาที → ครบ 1 รอบใน ${fmtDur(mins)} แล้ววนใหม่`;
-  } else {
-    $('estimate').textContent = '';
+      : `เลือก ${sel} กลุ่ม ทุก ${iv} นาที → ครบ 1 รอบใน ${fmtDur((sel - 1) * iv)} แล้ววนใหม่`;
   }
+}
+
+function fmtGap(sec) {
+  sec = Number(sec) || 60;
+  return sec < 60 ? `${sec} วินาที` : `${sec / 60} นาที`;
 }
 
 function fmtDur(min) {
@@ -127,6 +151,11 @@ function renderSettings() {
   $('interval').value = preset ? iv : 'custom';
   $('intervalCustom').hidden = $('minLabel').hidden = preset;
   $('intervalCustom').value = state.settings.intervalMin;
+  document.querySelector(`input[name=mode][value="${state.settings.mode}"]`).checked = true;
+  $('gap').value = String(state.settings.gapSec);
+  $('textMode').value = state.settings.textMode;
+  $('imageMode').value = state.settings.imageMode;
+  renderModeUI();
   $('rounds').value = String(state.settings.rounds);
   $('showTab').checked = !!state.settings.showTab;
   $('closeTab').checked = !!state.settings.closeTab;
@@ -138,10 +167,33 @@ async function saveSettings() {
   $('intervalCustom').hidden = $('minLabel').hidden = !custom;
   state.settings.intervalMin = custom ? Math.max(1, Number($('intervalCustom').value) || 10) : Number(sel);
   state.settings.rounds = Number($('rounds').value);
+  state.settings.mode = document.querySelector('input[name=mode]:checked')?.value || 'all';
+  state.settings.gapSec = Number($('gap').value);
+  state.settings.textMode = $('textMode').value;
+  state.settings.imageMode = $('imageMode').value;
+  renderModeUI();
   state.settings.showTab = $('showTab').checked;
   state.settings.closeTab = $('closeTab').checked;
   await save({ settings: state.settings });
   updateCounts();
+}
+
+function renderModeUI() {
+  const all = state.settings.mode === 'all';
+  $('gapField').hidden = !all;
+  $('intervalLabel').textContent = all ? 'เริ่มรอบใหม่ทุกๆ (นับจากต้นรอบ)' : 'โพสต์กลุ่มถัดไปทุกๆ';
+}
+
+// ---------- ข้อความ 3 ช่อง ----------
+function renderTextTabs() {
+  document.querySelectorAll('.tab').forEach((b) => {
+    const i = Number(b.dataset.i);
+    b.classList.toggle('active', i === curText);
+    b.classList.toggle('filled', !!state.post.texts[i].trim());
+  });
+  document.querySelectorAll('textarea.text').forEach((t) => (t.hidden = Number(t.dataset.i) !== curText));
+  const n = state.post.texts.filter((t) => t.trim()).length;
+  $('textLen').textContent = `${state.post.texts[curText].length} ตัวอักษร · ใช้งาน ${n} ข้อความ`;
 }
 
 // ---------- สถานะ + ประวัติ ----------
@@ -156,12 +208,13 @@ function renderStatus() {
   let s;
   if (r.running) {
     const total = r.order?.length || 0;
-    s = `🟢 กำลังทำงาน — รอบที่ ${r.round}, กลุ่มที่ ${Math.min((r.idx || 0) + 1, total)} / ${total}`;
+    s = `🟢 กำลังทำงาน — รอบที่ ${r.round}${Number(state.settings.rounds) > 0 ? ' / ' + state.settings.rounds : ''}, กลุ่มที่ ${Math.min((r.idx || 0) + 1, total)} / ${total}`;
     s += `\nสำเร็จ ${r.done || 0} · ไม่สำเร็จ ${r.failed || 0}`;
     if (r.busy) s += `\n⏳ กำลังโพสต์: ${nameOf(r.current)}`;
     else if (r.nextAt) {
       const sec = Math.max(0, Math.round((r.nextAt - Date.now()) / 1000));
-      s += `\n⏱ โพสต์กลุ่มถัดไป (${nameOf(r.order[r.idx])}) ในอีก ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+      const what = r.idx === 0 && r.round > 1 ? `เริ่มรอบที่ ${r.round}` : 'โพสต์กลุ่มถัดไป';
+      s += `\n⏱ ${what} (${nameOf(r.order[r.idx])}) ในอีก ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     }
   } else if (r.busy) {
     s = `⏳ กำลังทดสอบโพสต์: ${nameOf(r.current)}`;
@@ -191,7 +244,7 @@ function renderLogs() {
 }
 
 async function testPost(groupId) {
-  if (!state.post.text.trim() && !state.post.images.length) return alert('ใส่รูปหรือข้อความก่อน');
+  if (!hasContent()) return alert('ใส่รูปหรือข้อความก่อน');
   if (!groupId && !state.groups.some((g) => g.selected)) return alert('เลือกกลุ่มอย่างน้อย 1 กลุ่ม');
   const res = await send({ cmd: 'postNow', groupId });
   if (res && !res.ok) alert('ทดสอบไม่สำเร็จ: ' + res.msg);
@@ -205,18 +258,21 @@ function bind() {
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); };
   document.addEventListener('paste', (e) => {
-    if (e.target === $('text') || e.target === $('links')) return;
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
     const files = [...(e.clipboardData?.files || [])];
     if (files.length) addFiles(files);
   });
 
   let tTimer;
-  $('text').oninput = () => {
-    state.post.text = $('text').value;
-    $('textLen').textContent = `${state.post.text.length} ตัวอักษร`;
-    clearTimeout(tTimer);
-    tTimer = setTimeout(() => save({ post: state.post }), 300);
-  };
+  document.querySelectorAll('textarea.text').forEach((ta) => {
+    ta.oninput = () => {
+      state.post.texts[Number(ta.dataset.i)] = ta.value;
+      renderTextTabs();
+      clearTimeout(tTimer);
+      tTimer = setTimeout(() => save({ post: state.post }), 300);
+    };
+  });
+  document.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { curText = Number(b.dataset.i); renderTextTabs(); }));
 
   $('fetchGroups').onclick = async () => {
     $('fetchGroups').disabled = true;
@@ -255,7 +311,8 @@ function bind() {
   };
   $('filter').oninput = renderGroups;
 
-  ['interval', 'intervalCustom', 'rounds', 'showTab', 'closeTab'].forEach((id) => ($(id).onchange = saveSettings));
+  ['interval', 'intervalCustom', 'rounds', 'showTab', 'closeTab', 'gap', 'textMode', 'imageMode'].forEach((id) => ($(id).onchange = saveSettings));
+  document.querySelectorAll('input[name=mode]').forEach((r) => (r.onchange = saveSettings));
 
   $('startStop').onclick = async () => {
     if (state.run.running) {
@@ -283,8 +340,8 @@ function bind() {
 
 (async () => {
   await loadAll();
-  $('text').value = state.post.text;
-  $('textLen').textContent = `${state.post.text.length} ตัวอักษร`;
+  document.querySelectorAll('textarea.text').forEach((ta) => (ta.value = state.post.texts[Number(ta.dataset.i)]));
+  renderTextTabs();
   renderImages();
   renderSettings();
   renderGroups();

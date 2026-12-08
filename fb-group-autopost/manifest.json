@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FB GROUP AUTO POST",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "โพสต์รูปภาพ + ข้อความลงกลุ่ม Facebook อัตโนมัติ ตั้งเวลาได้ทุก 5 / 10 / 15 นาที",
   "permissions": ["storage", "unlimitedStorage", "alarms", "tabs", "scripting", "notifications"],
   "host_permissions": [

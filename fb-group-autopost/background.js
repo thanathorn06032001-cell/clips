@@ -1,15 +1,24 @@
 // FB GROUP AUTO POST — service worker
-// คิว: โพสต์ทีละ 1 กลุ่ม ทุก N นาที วนตามรายชื่อกลุ่มที่เลือก
+// โหมด "all"  : ทุกรอบโพสต์ครบทุกกลุ่มที่เลือก เว้นกลุ่มละ gapSec วินาที แล้วเริ่มรอบใหม่ทุก intervalMin นาที (นับจากต้นรอบ)
+// โหมด "one"  : โพสต์ทีละ 1 กลุ่ม ทุก intervalMin นาที วนตามรายชื่อ
 
 const ALARM = 'fbap-tick';
 const FB = 'https://www.facebook.com';
+const BUSY_LIMIT = 4 * 60000; // โพสต์ 1 กลุ่มนานเกินนี้ถือว่าค้าง
 
 const DEFAULTS = {
-  settings: { intervalMin: 10, rounds: 1, showTab: true, closeTab: true },
-  groups: [],            // [{id, name, url, selected}]
-  post: { text: '', images: [] },  // images: [{name, type, dataUrl}]
-  run: { running: false, order: [], idx: 0, round: 1, nextAt: 0, busy: false, busySince: 0, current: null, done: 0, failed: 0 },
-  logs: []               // [{t, group, name, ok, msg}]
+  settings: {
+    mode: 'all', intervalMin: 10, gapSec: 60, rounds: 1,
+    textMode: 'perGroup', imageMode: 'rotate',
+    showTab: true, closeTab: true
+  },
+  groups: [],                              // [{id, name, url, selected}]
+  post: { texts: ['', '', ''], images: [] }, // images: [{name, type, dataUrl}]
+  run: {
+    running: false, order: [], idx: 0, round: 1, roundStart: 0, lastStart: 0,
+    nextAt: 0, busy: false, busySince: 0, current: null, done: 0, failed: 0, testN: 0
+  },
+  logs: []                                 // [{t, group, name, ok, msg}]
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -17,10 +26,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function load(keys) {
   const got = await chrome.storage.local.get(keys);
   const out = {};
-  for (const k of keys) out[k] = got[k] ?? structuredClone(DEFAULTS[k]);
+  for (const k of keys) {
+    const d = structuredClone(DEFAULTS[k]);
+    const v = got[k];
+    out[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...d, ...v } : v ?? d;
+  }
+  if (out.post) out.post = normalizePost(out.post);
   return out;
 }
 const save = (obj) => chrome.storage.local.set(obj);
+
+// รุ่นแรกเก็บข้อความช่องเดียว (post.text) → ย้ายไปช่องที่ 1
+function normalizePost(post) {
+  const texts = Array.isArray(post.texts) ? [...post.texts] : [post.text || ''];
+  while (texts.length < 3) texts.push('');
+  return { texts, images: post.images || [] };
+}
 
 async function patchRun(patch) {
   const { run } = await load(['run']);
@@ -33,6 +54,37 @@ async function addLog(entry) {
   const { logs } = await load(['logs']);
   logs.unshift({ t: Date.now(), ...entry });
   await save({ logs: logs.slice(0, 300) });
+}
+
+// ---------- เลือกข้อความ + ลำดับรูป สำหรับโพสต์แต่ละครั้ง ----------
+// gi = ลำดับกลุ่มในรอบ (0..), ri = รอบ (0..)
+function pickContent(post, settings, gi, ri) {
+  const texts = post.texts.map((t, i) => ({ t, i })).filter((x) => x.t.trim());
+  let text = '';
+  let tLabel = '';
+  if (texts.length) {
+    let k;
+    if (settings.textMode === 'perRound') k = ri;
+    else if (settings.textMode === 'random') k = Math.floor(Math.random() * texts.length);
+    else k = gi + ri; // perGroup: กลุ่มติดกันได้คนละข้อความ และรอบถัดไปกลุ่มเดิมได้ข้อความถัดไป
+    const x = texts[k % texts.length];
+    text = x.t;
+    tLabel = `ข้อความ ${x.i + 1}`;
+  }
+
+  const n = post.images.length;
+  let order = [...Array(n).keys()];
+  if (n > 1 && settings.imageMode === 'rotate') {
+    const off = (gi + ri) % n;
+    order = order.slice(off).concat(order.slice(0, off));
+  } else if (n > 1 && settings.imageMode === 'shuffle') {
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+  }
+  const iLabel = n > 1 ? `รูป ${order.map((i) => i + 1).join('-')}` : n ? '1 รูป' : '';
+  return { text, images: order.map((i) => post.images[i]), label: [tLabel, iLabel].filter(Boolean).join(' · ') };
 }
 
 // ---------- เปิดหน้าแดชบอร์ด ----------
@@ -49,35 +101,33 @@ chrome.action.onClicked.addListener(async () => {
 
 chrome.runtime.onInstalled.addListener(async () => {
   const cur = await chrome.storage.local.get(null);
-  const init = {};
-  for (const k of Object.keys(DEFAULTS)) if (cur[k] === undefined) init[k] = structuredClone(DEFAULTS[k]);
-  if (Object.keys(init).length) await save(init);
+  const fixed = {};
+  for (const k of Object.keys(DEFAULTS)) if (cur[k] === undefined) fixed[k] = structuredClone(DEFAULTS[k]);
+  if (cur.post) fixed.post = normalizePost(cur.post);
+  if (cur.settings) fixed.settings = { ...DEFAULTS.settings, ...cur.settings };
+  await save(fixed);
   // งานที่ค้างจากเวอร์ชันก่อนถือว่าหยุด
-  await patchRun({ running: false, busy: false, current: null });
+  await patchRun({ running: false, busy: false, current: null, nextAt: 0 });
   await chrome.alarms.clear(ALARM);
 });
 
 chrome.runtime.onStartup.addListener(async () => {
-  const { run, settings } = await load(['run', 'settings']);
+  const { run } = await load(['run']);
   await patchRun({ busy: false, current: null });
-  if (run.running) {
-    // เปิดเบราว์เซอร์ใหม่ → ตั้งนาฬิกาใหม่ (alarm อาจหายตอนปิดเบราว์เซอร์)
-    await scheduleNext(settings.intervalMin);
-  }
+  // เปิดเบราว์เซอร์ใหม่ → ตั้งนาฬิกาใหม่ (alarm อาจหายตอนปิดเบราว์เซอร์)
+  if (run.running) await scheduleAt(Math.max(Date.now() + 15000, run.nextAt || 0));
 });
 
-async function scheduleNext(intervalMin) {
-  const minutes = Math.max(1, Number(intervalMin) || 10);
+async function scheduleAt(when) {
   await chrome.alarms.clear(ALARM);
-  await chrome.alarms.create(ALARM, { delayInMinutes: minutes, periodInMinutes: minutes });
-  await patchRun({ nextAt: Date.now() + minutes * 60000 });
+  await chrome.alarms.create(ALARM, { when });
+  await patchRun({ nextAt: when });
 }
 
 chrome.alarms.onAlarm.addListener(async (a) => {
   if (a.name !== ALARM) return;
   const { run } = await load(['run']);
-  if (!run.running) { await chrome.alarms.clear(ALARM); return; }
-  await patchRun({ nextAt: a.scheduledTime + (a.periodInMinutes || 10) * 60000 });
+  if (!run.running) return;
   tick();
 });
 
@@ -96,16 +146,25 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   return true;
 });
 
+const hasContent = (post) => post.texts.some((t) => t.trim()) || post.images.length > 0;
+
 async function start() {
   const { groups, post, settings } = await load(['groups', 'post', 'settings']);
   const order = groups.filter((g) => g.selected).map((g) => g.id);
   if (!order.length) return { ok: false, msg: 'ยังไม่ได้เลือกกลุ่ม' };
-  if (!post.text.trim() && !post.images.length) return { ok: false, msg: 'ยังไม่มีรูปภาพหรือข้อความ' };
+  if (!hasContent(post)) return { ok: false, msg: 'ยังไม่มีรูปภาพหรือข้อความ' };
   await save({ run: { ...structuredClone(DEFAULTS.run), running: true, order } });
-  await addLog({ ok: null, msg: `▶ เริ่มโพสต์ ${order.length} กลุ่ม ทุก ${settings.intervalMin} นาที` });
-  await scheduleNext(settings.intervalMin);
+  const how = settings.mode === 'all'
+    ? `ทุกกลุ่มในแต่ละรอบ เว้นกลุ่มละ ${fmtGap(settings.gapSec)} เริ่มรอบใหม่ทุก ${settings.intervalMin} นาที`
+    : `ทีละกลุ่ม ทุก ${settings.intervalMin} นาที`;
+  await addLog({ ok: null, msg: `▶ เริ่มโพสต์ ${order.length} กลุ่ม (${how})` });
   tick(); // กลุ่มแรกโพสต์ทันที
   return { ok: true };
+}
+
+function fmtGap(sec) {
+  sec = Number(sec) || 60;
+  return sec < 60 ? `${sec} วินาที` : `${sec / 60} นาที`;
 }
 
 async function stop(reason) {
@@ -115,36 +174,60 @@ async function stop(reason) {
   return { ok: true };
 }
 
-// ---------- 1 รอบ = โพสต์ 1 กลุ่ม ----------
+// ---------- โพสต์ 1 กลุ่ม แล้วตั้งเวลาโพสต์ครั้งถัดไป ----------
 async function tick() {
   let { run, groups, post, settings } = await load(['run', 'groups', 'post', 'settings']);
   if (!run.running) return;
-  if (run.busy && Date.now() - run.busySince < 4 * 60000) return; // ยังโพสต์กลุ่มก่อนหน้าไม่เสร็จ
+  if (run.busy && Date.now() - run.busySince < BUSY_LIMIT) return; // ยังโพสต์กลุ่มก่อนหน้าไม่เสร็จ
   if (!run.order.length) return stop('ไม่มีกลุ่มในคิว');
 
-  const gid = run.order[run.idx % run.order.length];
+  const now = Date.now();
+  const gi = run.idx % run.order.length;
+  const gid = run.order[gi];
   const group = groups.find((g) => g.id === gid) || { id: gid, name: gid, url: `${FB}/groups/${gid}/` };
-  await patchRun({ busy: true, busySince: Date.now(), current: group.id });
+  const content = pickContent(post, settings, gi, run.round - 1);
 
-  const res = await postToGroup(group, post, settings);
-  await addLog({ group: group.id, name: group.name, ok: res.ok, msg: res.msg });
+  // นาฬิกาสำรอง: ถ้า service worker ดับกลางทาง จะกลับมาทำต่อเอง
+  await chrome.alarms.create(ALARM, { when: now + BUSY_LIMIT + 30000 });
+  await patchRun({
+    busy: true, busySince: now, current: group.id, lastStart: now,
+    ...(gi === 0 ? { roundStart: now } : {})
+  });
+
+  const res = await postToGroup(group, content, settings);
+  await addLog({ group: group.id, name: group.name, ok: res.ok, msg: `${res.msg}${content.label ? ` (${content.label})` : ''}` });
 
   ({ run } = await load(['run']));
   run.busy = false;
   run.current = null;
   run[res.ok ? 'done' : 'failed']++;
   run.idx++;
-  if (run.idx >= run.order.length) {
+  const roundDone = run.idx >= run.order.length;
+  if (roundDone) {
     run.idx = 0;
     run.round++;
   }
   await save({ run });
+  if (!run.running) return; // ผู้ใช้กดหยุดระหว่างโพสต์
 
   const rounds = Number(settings.rounds) || 0; // 0 = วนไม่หยุด
-  if (run.running && rounds > 0 && run.round > rounds) {
+  if (rounds > 0 && run.round > rounds) {
     await stop(`ครบ ${rounds} รอบแล้ว`);
-    notify('โพสต์ครบทุกกลุ่มแล้ว', `สำเร็จ ${run.done} กลุ่ม / ไม่สำเร็จ ${run.failed} กลุ่ม`);
+    notify('โพสต์ครบทุกกลุ่มแล้ว', `สำเร็จ ${run.done} ครั้ง / ไม่สำเร็จ ${run.failed} ครั้ง`);
+    return;
   }
+
+  const intervalMs = Math.max(1, Number(settings.intervalMin) || 10) * 60000;
+  const gapMs = Math.max(30, Number(settings.gapSec) || 60) * 1000;
+  let next;
+  if (settings.mode === 'all') {
+    next = roundDone
+      ? Math.max(run.roundStart + intervalMs, run.lastStart + gapMs) // รอบใหม่ (ถ้าโพสต์เกินเวลา เริ่มหลังเว้นช่วงกลุ่ม)
+      : run.lastStart + gapMs;                                       // กลุ่มถัดไปในรอบเดียวกัน
+  } else {
+    next = run.lastStart + intervalMs;
+  }
+  await scheduleAt(Math.max(next, Date.now() + 3000));
 }
 
 async function postNow(groupId) {
@@ -152,10 +235,12 @@ async function postNow(groupId) {
   if (run.busy) return { ok: false, msg: 'กำลังโพสต์อยู่ รอสักครู่' };
   const group = groups.find((g) => g.id === groupId) || groups.find((g) => g.selected);
   if (!group) return { ok: false, msg: 'ยังไม่ได้เลือกกลุ่ม' };
-  await patchRun({ busy: true, busySince: Date.now(), current: group.id });
+  if (!hasContent(post)) return { ok: false, msg: 'ยังไม่มีรูปภาพหรือข้อความ' };
+  const content = pickContent(post, settings, run.testN || 0, 0); // ทดสอบแต่ละครั้งสลับข้อความ/รูปไปเรื่อยๆ
+  await patchRun({ busy: true, busySince: Date.now(), current: group.id, testN: (run.testN || 0) + 1 });
   try {
-    const res = await postToGroup(group, post, settings);
-    await addLog({ group: group.id, name: group.name, ok: res.ok, msg: '[ทดสอบ] ' + res.msg });
+    const res = await postToGroup(group, content, settings);
+    await addLog({ group: group.id, name: group.name, ok: res.ok, msg: `[ทดสอบ] ${res.msg}${content.label ? ` (${content.label})` : ''}` });
     return res;
   } finally {
     await patchRun({ busy: false, current: null });
@@ -203,7 +288,7 @@ async function postToGroup(group, post, settings) {
       chrome.scripting.executeScript({
         target: { tabId },
         func: (payload) => window.__fbAutoPost(payload),
-        args: [{ text: post.text, images: post.images }]
+        args: [{ text: post.text, images: post.images }] // post = ผลจาก pickContent
       }),
       150000,
       'หมดเวลา (เกิน 2.5 นาที)'
